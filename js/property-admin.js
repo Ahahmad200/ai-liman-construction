@@ -158,6 +158,32 @@ async function loadProperties() {
                     ${property.description || ""}
                 </p>
             `;
+                        // Display property photos
+            if (property.images && property.images.length > 0) {
+
+                const photoContainer =
+                    document.createElement("div");
+
+                property.images.forEach(function(imageUrl) {
+
+                    const image =
+                        document.createElement("img");
+
+                    image.src = imageUrl;
+                    image.alt = property.title;
+
+                    image.style.width = "150px";
+                    image.style.height = "110px";
+                    image.style.objectFit = "cover";
+                    image.style.margin = "8px";
+                    image.style.borderRadius = "6px";
+
+                    photoContainer.appendChild(image);
+
+                });
+
+                item.appendChild(photoContainer);
+            }
 
             propertyList.appendChild(item);
 
