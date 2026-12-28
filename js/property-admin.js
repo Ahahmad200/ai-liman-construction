@@ -5,7 +5,6 @@ import { createClient } from
 const SUPABASE_URL =
     "https://ospcafhxywbwhjgvnoxq.supabase.co";
 
-// KEEP YOUR EXISTING PUBLISHABLE KEY HERE
 const SUPABASE_ANON_KEY =
     "sb_publishable_7wjYcysMxhqjMOQu_gptKw_VqEXJY_U";
 
@@ -13,6 +12,8 @@ const supabase = createClient(
     SUPABASE_URL,
     SUPABASE_ANON_KEY
 );
+
+// ELEMENTS
 
 const propertyList =
     document.getElementById("propertyList");
@@ -26,8 +27,117 @@ const propertyForm =
 const adminMessage =
     document.getElementById("adminMessage");
 
+const propertyImages =
+    document.getElementById("propertyImages");
+
+const imagePreview =
+    document.getElementById("imagePreview");
+
+const imageCount =
+    document.getElementById("imageCount");
+
+const formHeading =
+    document.getElementById("formHeading");
+
+const cancelEditButton =
+    document.getElementById("cancelEditButton");
+
 let editingPropertyId = null;
 let existingImageUrls = [];
+let previewObjectUrls = [];
+
+
+// ================================
+// IMAGE PREVIEW
+// ================================
+
+function clearPreviewObjectUrls() {
+
+    previewObjectUrls.forEach(function(url) {
+        URL.revokeObjectURL(url);
+    });
+
+    previewObjectUrls = [];
+}
+
+
+function renderImagePreview() {
+
+    clearPreviewObjectUrls();
+
+    imagePreview.innerHTML = "";
+
+    const selectedFiles =
+        Array.from(propertyImages.files || []);
+
+    const totalImages =
+        existingImageUrls.length + selectedFiles.length;
+
+    imageCount.textContent =
+        totalImages + " photograph(s) in this advertisement.";
+
+    // SHOW EXISTING PHOTOGRAPHS
+
+    existingImageUrls.forEach(function(imageUrl, index) {
+
+        const item = document.createElement("div");
+        item.className = "preview-item";
+
+        const image = document.createElement("img");
+
+        image.src = imageUrl;
+        image.alt = "Existing property photograph";
+
+        const caption = document.createElement("p");
+
+        caption.textContent =
+            "Existing photo " + (index + 1);
+
+        item.append(image, caption);
+
+        imagePreview.appendChild(item);
+    });
+
+    // SHOW NEWLY SELECTED PHOTOGRAPHS
+
+    selectedFiles.forEach(function(file, index) {
+
+        const item = document.createElement("div");
+        item.className = "preview-item";
+
+        const image = document.createElement("img");
+
+        const objectUrl = URL.createObjectURL(file);
+
+        previewObjectUrls.push(objectUrl);
+
+        image.src = objectUrl;
+        image.alt = file.name;
+
+        const caption = document.createElement("p");
+
+        caption.textContent =
+            "New photo " + (index + 1);
+
+        item.append(image, caption);
+
+        imagePreview.appendChild(item);
+    });
+
+    if (totalImages === 0) {
+
+        imageCount.textContent =
+            "No photographs selected.";
+    }
+}
+
+
+// UPDATE PREVIEW WHEN FILES ARE SELECTED
+
+propertyImages.addEventListener(
+    "change",
+    renderImagePreview
+);
 
 
 // ================================
@@ -84,7 +194,7 @@ async function checkAdmin() {
 async function loadProperties() {
 
     propertyList.textContent =
-        "Loading properties from Supabase...";
+        "Loading properties...";
 
     try {
 
@@ -100,6 +210,8 @@ async function loadProperties() {
 
         if (error) throw error;
 
+        propertyList.innerHTML = "";
+
         if (!data || data.length === 0) {
 
             propertyList.textContent =
@@ -107,8 +219,6 @@ async function loadProperties() {
 
             return;
         }
-
-        propertyList.innerHTML = "";
 
         data.forEach(function(property) {
 
@@ -136,7 +246,9 @@ async function loadProperties() {
             const price = document.createElement("p");
             price.textContent =
                 "Price: " +
-                (property.price || "Not specified");
+                (property.price !== null
+                    ? "₦" + Number(property.price).toLocaleString("en-NG")
+                    : "Not specified");
 
             const description = document.createElement("p");
             description.textContent =
@@ -151,32 +263,45 @@ async function loadProperties() {
                 description
             );
 
-            // DISPLAY PROPERTY PHOTOS
+            // PROPERTY PHOTOGRAPHS
 
-            if (property.images && property.images.length > 0) {
+            const images = Array.isArray(property.images)
+                ? property.images
+                : [];
 
-                const photoContainer =
-                    document.createElement("div");
+            const photoContainer =
+                document.createElement("div");
 
-                property.images.forEach(function(imageUrl) {
+            images.forEach(function(imageUrl) {
 
-                    const image =
-                        document.createElement("img");
+                const image =
+                    document.createElement("img");
 
-                    image.src = imageUrl;
-                    image.alt = property.title;
+                image.src = imageUrl;
+                image.alt = property.title;
 
-                    image.style.width = "150px";
-                    image.style.height = "110px";
-                    image.style.objectFit = "cover";
-                    image.style.margin = "8px";
-                    image.style.borderRadius = "6px";
+                photoContainer.appendChild(image);
+            });
 
-                    photoContainer.appendChild(image);
+            if (images.length > 0) {
 
-                });
+                const photoCount =
+                    document.createElement("p");
 
-                item.appendChild(photoContainer);
+                photoCount.textContent =
+                    images.length + " photograph(s) uploaded.";
+
+                item.append(photoCount, photoContainer);
+
+            } else {
+
+                const noPhotos =
+                    document.createElement("p");
+
+                noPhotos.textContent =
+                    "No photographs uploaded.";
+
+                item.appendChild(noPhotos);
             }
 
             // EDIT BUTTON
@@ -185,8 +310,8 @@ async function loadProperties() {
                 document.createElement("button");
 
             editButton.textContent = "Edit Property";
-
             editButton.type = "button";
+            editButton.className = "admin-button";
 
             editButton.addEventListener("click", function() {
                 editProperty(property);
@@ -198,10 +323,9 @@ async function loadProperties() {
                 document.createElement("button");
 
             deleteButton.textContent = "Delete Property";
-
             deleteButton.type = "button";
-
-            deleteButton.style.marginLeft = "10px";
+            deleteButton.className = "admin-button";
+            deleteButton.style.background = "#dc2626";
 
             deleteButton.addEventListener("click", function() {
                 deleteProperty(property);
@@ -210,7 +334,6 @@ async function loadProperties() {
             item.append(editButton, deleteButton);
 
             propertyList.appendChild(item);
-
         });
 
     } catch (error) {
@@ -231,7 +354,10 @@ function editProperty(property) {
 
     editingPropertyId = property.id;
 
-    existingImageUrls = property.images || [];
+    existingImageUrls =
+        Array.isArray(property.images)
+            ? [...property.images]
+            : [];
 
     document.getElementById("title").value =
         property.title || "";
@@ -246,23 +372,31 @@ function editProperty(property) {
         property.location || "";
 
     document.getElementById("price").value =
-        property.price || "";
+        property.price ?? "";
 
     document.getElementById("description").value =
         property.description || "";
 
-    document.getElementById("propertyImages").value = "";
+    propertyImages.value = "";
+
+    formHeading.textContent =
+        "Edit Property";
 
     const submitButton =
         propertyForm.querySelector('button[type="submit"]');
 
-    if (submitButton) {
-        submitButton.textContent = "Update Property";
-    }
+    submitButton.textContent =
+        "Update Property";
+
+    cancelEditButton.style.display =
+        "inline-block";
 
     adminMessage.textContent =
         "Editing: " + property.title +
-        ". Existing photographs will be preserved.";
+        ". Existing photographs will be preserved. " +
+        "Select additional photographs if needed.";
+
+    renderImagePreview();
 
     propertyForm.scrollIntoView({
         behavior: "smooth"
@@ -271,7 +405,7 @@ function editProperty(property) {
 
 
 // ================================
-// RESET EDIT MODE
+// RESET FORM
 // ================================
 
 function resetEditMode() {
@@ -280,15 +414,41 @@ function resetEditMode() {
 
     existingImageUrls = [];
 
+    clearPreviewObjectUrls();
+
     propertyForm.reset();
+
+    imagePreview.innerHTML = "";
+
+    imageCount.textContent =
+        "No photographs selected.";
+
+    formHeading.textContent =
+        "Add New Property";
 
     const submitButton =
         propertyForm.querySelector('button[type="submit"]');
 
-    if (submitButton) {
-        submitButton.textContent = "Save Property";
-    }
+    submitButton.textContent =
+        "Save Property";
+
+    cancelEditButton.style.display =
+        "none";
 }
+
+
+// CANCEL EDITING
+
+cancelEditButton.addEventListener(
+    "click",
+    function() {
+
+        resetEditMode();
+
+        adminMessage.textContent =
+            "Editing cancelled.";
+    }
+);
 
 
 // ================================
@@ -310,8 +470,6 @@ async function deleteProperty(property) {
 
     try {
 
-        // Delete property record
-
         const { error } = await supabase
             .from("properties")
             .delete()
@@ -319,27 +477,26 @@ async function deleteProperty(property) {
 
         if (error) throw error;
 
-        // Find uploaded photo paths
+        const imagePaths =
+            (property.images || [])
+                .map(function(imageUrl) {
 
-        const imagePaths = (property.images || [])
-            .map(function(imageUrl) {
+                    const marker =
+                        "/storage/v1/object/public/property-images/";
 
-                const marker =
-                    "/storage/v1/object/public/property-images/";
+                    const position =
+                        imageUrl.indexOf(marker);
 
-                const position =
-                    imageUrl.indexOf(marker);
+                    if (position === -1) return null;
 
-                if (position === -1) return null;
+                    return decodeURIComponent(
+                        imageUrl.substring(
+                            position + marker.length
+                        )
+                    );
 
-                return decodeURIComponent(
-                    imageUrl.substring(position + marker.length)
-                );
-
-            })
-            .filter(Boolean);
-
-        // Delete uploaded photographs
+                })
+                .filter(Boolean);
 
         if (imagePaths.length > 0) {
 
@@ -349,6 +506,7 @@ async function deleteProperty(property) {
                     .remove(imagePaths);
 
             if (storageError) {
+
                 adminMessage.textContent =
                     "Property deleted, but some photographs could not be removed: " +
                     storageError.message;
@@ -357,6 +515,10 @@ async function deleteProperty(property) {
 
                 return;
             }
+        }
+
+        if (editingPropertyId === property.id) {
+            resetEditMode();
         }
 
         adminMessage.textContent =
@@ -384,10 +546,20 @@ propertyForm.addEventListener(
 
         event.preventDefault();
 
+        const submitButton =
+            propertyForm.querySelector('button[type="submit"]');
+
+        submitButton.disabled = true;
+
+        submitButton.textContent =
+            "Please wait...";
+
         adminMessage.textContent =
             editingPropertyId
-                ? "Updating property..."
-                : "Saving property...";
+                ? "Updating property and photographs..."
+                : "Saving property and photographs...";
+
+        const newlyUploadedPaths = [];
 
         try {
 
@@ -410,16 +582,24 @@ propertyForm.addEventListener(
                 document.getElementById("description").value.trim();
 
             const files =
-                document.getElementById("propertyImages").files;
+                Array.from(propertyImages.files || []);
 
             const imageUrls = [...existingImageUrls];
 
-            // UPLOAD NEW PHOTOGRAPHS
+            // UPLOAD ALL SELECTED PHOTOGRAPHS
 
             for (const file of files) {
 
+                if (!file.type.startsWith("image/")) {
+                    throw new Error(
+                        file.name + " is not a valid image."
+                    );
+                }
+
                 const extension =
-                    file.name.split(".").pop().toLowerCase();
+                    file.name.includes(".")
+                        ? file.name.split(".").pop().toLowerCase()
+                        : "jpg";
 
                 const filePath =
                     `${crypto.randomUUID()}.${extension}`;
@@ -431,6 +611,8 @@ propertyForm.addEventListener(
 
                 if (uploadError) throw uploadError;
 
+                newlyUploadedPaths.push(filePath);
+
                 const { data: urlData } =
                     supabase.storage
                         .from("property-images")
@@ -440,11 +622,12 @@ propertyForm.addEventListener(
             }
 
             const propertyData = {
+
                 title: title,
                 property_type: propertyType,
                 status: status,
                 location: location,
-                price: price || null,
+                price: price ? Number(price) : null,
                 description: description,
                 images: imageUrls
             };
@@ -461,11 +644,13 @@ propertyForm.addEventListener(
                 if (error) throw error;
 
                 adminMessage.textContent =
-                    "Property updated successfully!";
+                    "Property updated successfully! " +
+                    imageUrls.length +
+                    " photograph(s) saved.";
 
             } else {
 
-                // SAVE NEW PROPERTY
+                // CREATE NEW PROPERTY
 
                 const { error } = await supabase
                     .from("properties")
@@ -474,7 +659,9 @@ propertyForm.addEventListener(
                 if (error) throw error;
 
                 adminMessage.textContent =
-                    "Property and photographs saved successfully!";
+                    "Property saved successfully! " +
+                    imageUrls.length +
+                    " photograph(s) uploaded.";
             }
 
             resetEditMode();
@@ -485,8 +672,34 @@ propertyForm.addEventListener(
 
             console.error("Property save error:", error);
 
+            // CLEAN UP NEW UPLOADS IF DATABASE SAVE FAILED
+
+            if (newlyUploadedPaths.length > 0) {
+
+                const { error: cleanupError } =
+                    await supabase.storage
+                        .from("property-images")
+                        .remove(newlyUploadedPaths);
+
+                if (cleanupError) {
+                    console.error(
+                        "Image cleanup error:",
+                        cleanupError
+                    );
+                }
+            }
+
             adminMessage.textContent =
                 "Error: " + error.message;
+
+        } finally {
+
+            submitButton.disabled = false;
+
+            submitButton.textContent =
+                editingPropertyId
+                    ? "Update Property"
+                    : "Save Property";
         }
     }
 );
