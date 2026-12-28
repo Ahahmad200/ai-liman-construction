@@ -204,25 +204,23 @@ async function startDashboard() {
 }
 
 startDashboard();
+
 // ================================
-// SAVE NEW PROPERTY
+// SAVE NEW PROPERTY WITH PHOTOS
 // ================================
 
 const propertyForm =
     document.getElementById("propertyForm");
 
-propertyForm.addEventListener(
-    "submit",
-    async function (event) {
+propertyForm.addEventListener("submit", async function(event) {
+    event.preventDefault();
 
-        event.preventDefault();
+    const adminMessage =
+        document.getElementById("adminMessage");
 
-        const adminMessage =
-            document.getElementById("adminMessage");
+    adminMessage.textContent = "Saving property...";
 
-        adminMessage.textContent =
-            "Saving property...";
-
+    try {
         const title =
             document.getElementById("title").value.trim();
 
@@ -241,41 +239,64 @@ propertyForm.addEventListener(
         const description =
             document.getElementById("description").value.trim();
 
-        const { data, error } =
-            await supabase
-                .from("properties")
-                .insert([
-                    {
-                        title: title,
-                        property_type: propertyType,
-                        status: status,
-                        location: location,
-                        price: price || null,
-                        description: description,
-                        images: []
-                    }
-                ])
-                .select()
-                .single();
+        const files =
+            document.getElementById("propertyImages").files;
 
-        if (error) {
+        const imageUrls = [];
 
-            console.error("Save property error:", error);
+        // Upload selected photos
+        for (const file of files) {
+            const extension =
+                file.name.split(".").pop().toLowerCase();
 
-            adminMessage.textContent =
-                "Error saving property: " +
-                error.message;
+            const filePath =
+                `${crypto.randomUUID()}.${extension}`;
 
-            return;
+            const { error: uploadError } =
+                await supabase.storage
+                    .from("property-images")
+                    .upload(filePath, file);
+
+            if (uploadError) {
+                throw uploadError;
+            }
+
+            const { data: urlData } =
+                supabase.storage
+                    .from("property-images")
+                    .getPublicUrl(filePath);
+
+            imageUrls.push(urlData.publicUrl);
         }
 
-        console.log("Property saved:", data);
+        // Save property details and photo URLs
+        const { error } = await supabase
+            .from("properties")
+            .insert([{
+                title: title,
+                property_type: propertyType,
+                status: status,
+                location: location,
+                price: price || null,
+                description: description,
+                images: imageUrls
+            }]);
+
+        if (error) {
+            throw error;
+        }
 
         adminMessage.textContent =
-            "Property saved successfully!";
+            "Property and photos saved successfully!";
 
         propertyForm.reset();
 
         await loadProperties();
+
+    } catch (error) {
+        console.error("Property save error:", error);
+
+        adminMessage.textContent =
+            "Error: " + error.message;
     }
-);
+});
