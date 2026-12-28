@@ -1,409 +1,166 @@
+
 <!DOCTYPE html>
 <html lang="en">
-
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
 
     <title>Properties | A.I Liman General Construction and Properties Nig Ltd</title>
 
+    <meta name="description" content="Explore available properties, houses and land offered by A.I Liman General Construction and Properties Nig Ltd.">
+
     <link rel="stylesheet" href="css/style.css">
 </head>
 
 <body>
 
-    <!-- =========================
-         HEADER
-    ========================== -->
-
-    <header class="site-header">
-
-        <div class="container header-container">
-
+    <!-- HEADER -->
+    <header>
+        <div class="container">
             <div class="logo">
-                A.I LIMAN
-                <span>GENERAL CONSTRUCTION & PROPERTIES</span>
+                <h2>A.I LIMAN</h2>
+                <p>General Construction & Properties Nig Ltd</p>
             </div>
 
-            <nav class="main-nav">
-
+            <nav>
                 <a href="index.html">Home</a>
                 <a href="about.html">About</a>
                 <a href="services.html">Services</a>
                 <a href="projects.html">Projects</a>
                 <a href="properties.html" class="active">Properties</a>
                 <a href="contact.html">Contact</a>
-
             </nav>
-
         </div>
-
     </header>
 
-
-    <!-- =========================
-         PAGE HERO
-    ========================== -->
-
+    <!-- PAGE HERO -->
     <section class="page-hero">
-
         <div class="container">
-
-            <p class="section-label">PROPERTY MARKET</p>
-
-            <h1>Properties for Sale & Rent</h1>
-
-            <p>
-                Explore property opportunities offered through
-                A.I Liman General Construction and Properties Nig Ltd.
-            </p>
-
+            <h1>Our Properties</h1>
+            <p>Explore available houses, lands and other property opportunities.</p>
         </div>
-
     </section>
 
-
-    <!-- =========================
-         INTRODUCTION
-    ========================== -->
-
-    <section class="properties-introduction">
-
-        <div class="container">
-
-            <p class="section-label">OUR PROPERTY SERVICES</p>
-
-            <h2>Find the Right Property</h2>
-
-            <p>
-                We provide property development, sales and rental
-                opportunities for individuals, families, businesses
-                and other clients.
-            </p>
-
-        </div>
-
-    </section>
-
-
-    <!-- =========================
-         PROPERTY LISTINGS
-    ========================== -->
-
+    <!-- PROPERTY LISTINGS -->
     <section class="properties-section">
-
         <div class="container">
 
-            <div class="properties-grid">
+            <div class="section-heading">
+                <h2>Available Properties</h2>
+                <p>Find a property that suits your needs and investment goals.</p>
+            </div>
 
-
-                <!-- PROPERTY 1 -->
-
-<article class="property-card">
-
-    <div class="property-image">
-
-        <img src="images/land1.jpg"
-             alt="Property for sale"
-             onclick="openPropertyLightbox(this.src)">
-
-        <span class="property-status">
-            FOR SALE
-        </span>
-
-    </div>
-
-    <div class="property-content">
-
-        <h3>Residential Property</h3>
-
-        <p class="property-location">
-            📍 Location: To be updated
-        </p>
-
-        <p>
-            Residential property available for sale.
-            Full property details will be provided
-            upon enquiry.
-        </p>
-
-        <div class="property-details">
-
-            <span>🏠 Residential</span>
-            <span>📐 Size: To be updated</span>
+            <div class="properties-grid" id="propertyGrid">
+                <p>Loading available properties...</p>
+            </div>
 
         </div>
+    </section>
 
-        <a href="contact.html" class="btn btn-primary">
-            Enquire Now
-        </a>
+    <!-- CALL TO ACTION -->
+    <section class="cta-section">
+        <div class="container">
+            <h2>Looking for a Property?</h2>
+            <p>Contact us today for more information and assistance.</p>
 
-        <!-- NEW BUTTON -->
+            <a href="contact.html" class="btn">
+                Contact Us
+            </a>
 
-        <div class="property-actions">
-
-            <button
-    class="property-details-btn"
-    onclick="openPropertyDetails(
-        'Residential Property',
-        'FOR SALE',
-        &quot;Ja'en, Kano&quot;,
-        'Price available on request',
-        'Residential property suitable for family accommodation.',
-        ['images/land1.jpg', 'images/house1.jpg','images/house2.jpg' ]
-    )">
-    View Details
-</button>
-
+            <a href="https://wa.me/2347033338724"
+               class="btn"
+               target="_blank"
+               rel="noopener">
+                WhatsApp Us
+            </a>
         </div>
+    </section>
 
+    <!-- FOOTER -->
+    <footer>
+        <div class="container">
+            <h3>A.I Liman General Construction and Properties Nig Ltd</h3>
+
+            <p>No. 11 A.A Mamata Plaza, Sharada Industrial Area Phase 3, Ja'en</p>
+
+            <p>Phone: 07033338724</p>
+
+            <p>Email: Iilimancinstruction@gmail.com</p>
+
+            <p>&copy; 2026 A.I Liman General Construction and Properties Nig Ltd. All rights reserved.</p>
+        </div>
+    </footer>
+
+    <!-- PROPERTY IMAGE LIGHTBOX -->
+    <div id="propertyLightbox" class="property-lightbox">
+        <span class="close-lightbox"
+              onclick="closePropertyLightbox()">&times;</span>
+
+        <img id="lightboxImage" src="" alt="Property photograph">
     </div>
 
-</article>
+    <!-- PROPERTY DETAILS POPUP -->
+    <div id="propertyDetailsModal" class="property-details-modal">
 
-                <!-- PROPERTY 2 -->
+        <div class="property-details-content">
 
-                <article class="property-card">
+            <span class="close-modal"
+                  onclick="closePropertyDetails()">&times;</span>
 
-                    <div class="property-image">
+            <div class="property-details-layout">
 
-                        <img src="images/house1.jpg"
-     alt="Plot of land for sale"
-     onclick="openPropertyLightbox(this.src)">
+                <div class="property-details-gallery">
 
-                        <span class="property-status">
-                            FOR SALE
-                        </span>
+                    <img id="propertyDetailsImage"
+                         src=""
+                         alt="Property photograph">
 
+                    <div id="propertyThumbnails"
+                         class="property-thumbnails">
                     </div>
 
-                    <div class="property-content">
+                </div>
 
-                        <h3>Plot of Land</h3>
+                <div class="property-details-info">
 
-                        <p class="property-location">
-                            📍 Location: To be updated
-                        </p>
+                    <h2 id="propertyDetailsTitle"></h2>
 
-                        <p>
-                            Plot of land available for sale.
-                            Location, size and price will be
-                            provided upon enquiry.
-                        </p>
+                    <p>
+                        <strong>Status:</strong>
+                        <span id="propertyDetailsStatus"></span>
+                    </p>
 
-                        <div class="property-details">
+                    <p>
+                        <strong>Location:</strong>
+                        <span id="propertyDetailsLocation"></span>
+                    </p>
 
-                            <span>🌍 Land</span>
-                            <span>📐 Size: To be updated</span>
+                    <p>
+                        <strong>Price:</strong>
+                        <span id="propertyDetailsPrice"></span>
+                    </p>
 
-                        </div>
+                    <p id="propertyDetailsDescription"></p>
 
-                        <a href="contact.html" class="btn btn-primary">
-                            Enquire Now
-                        </a>
-                        <button
-    class="property-details-btn"
-    onclick="openPropertyDetails(
-        'Plot of Land',
-        'FOR SALE',
-        'Location to be updated',
-        'Price available on request',
-        'Plot of land available for sale. Location, size and price will be provided upon enquiry.',
-        ['images/hero.jpg']
-    )">
-    View Details
-</button>
+                    <a id="propertyWhatsAppButton"
+                       href="#"
+                       target="_blank"
+                       rel="noopener"
+                       class="btn">
+                        Enquire on WhatsApp
+                    </a>
 
-                    </div>
-
-                </article>
-
-
-                <!-- PROPERTY 3 -->
-
-                <article class="property-card">
-
-                    <div class="property-image">
-
-                        <img src="images/house2.jpg"
-     alt="House for rent"
-     onclick="openPropertyLightbox(this.src)">
-
-                        <span class="property-status">
-                            FOR RENT
-                        </span>
-
-                    </div>
-
-                    <div class="property-content">
-
-                        <h3>Residential House</h3>
-
-                        <p class="property-location">
-                            📍 Location: To be updated
-                        </p>
-
-                        <p>
-                            Residential property available for rent,
-                            subject to availability and applicable
-                            requirements.
-                        </p>
-
-                        <div class="property-details">
-
-                            <span>🏠 Residential</span>
-                            <span>📐 Size: To be updated</span>
-
-                        </div>
-
-                        <a href="contact.html" class="btn btn-primary">
-    Enquire Now
-</a>
-
-<button
-    type="button"
-    class="property-details-btn"
-    onclick="openPropertyDetails(
-        'Residential House',
-        'FOR RENT',
-        'Location to be updated',
-        'Rent available on request',
-        'Residential property available for rent, subject to availability and applicable requirements.',
-        ['images/hero.jpg']
-    )">
-    View Details
-</button>
-
-                    </div>
-
-                </article>
-
+                </div>
 
             </div>
 
         </div>
 
-    </section>
-
-
-    <!-- =========================
-         PROPERTY CTA
-    ========================== -->
-
-    <section class="contact-cta">
-
-        <div class="container">
-
-            <p class="section-label">PROPERTY ENQUIRY</p>
-
-            <h2>Looking for a Property?</h2>
-
-            <p>
-                Contact us for available properties, plots,
-                houses, commercial spaces and other real estate
-                opportunities.
-            </p>
-
-            <a href="contact.html" class="btn btn-primary">
-                Contact Us
-            </a>
-
-        </div>
-
-    </section>
-
-
-    <!-- =========================
-         FOOTER
-    ========================== -->
-
-    <footer class="site-footer">
-
-        <div class="container">
-
-            <p>
-                © 2026 A.I Liman General Construction and Properties Nig Ltd.
-                All Rights Reserved.
-            </p>
-
-        </div>
-
-    </footer>
-
-</div>
-
-    <!-- PROPERTY FULL-SIZE IMAGE VIEWER -->
-
-<div id="propertyLightbox" class="property-lightbox">
-
-    <span class="property-lightbox-close"
-          onclick="closePropertyLightbox()">
-        &times;
-    </span>
-
-    <img id="propertyLightboxImage"
-         src=""
-         alt="Full-size property image">
-
-</div>
-    <!-- PROPERTY DETAILS POPUP -->
-
-<div id="propertyDetailsModal" class="property-details-modal">
-
-    <div class="property-details-box">
-
-        <span
-            class="property-details-close"
-            onclick="closePropertyDetails()">
-            &times;
-        </span>
-
-        <img
-            id="propertyDetailsImage"
-            src=""
-            alt="Property">
-        <!-- PROPERTY PHOTO GALLERY -->
-
-<div id="propertyGallery" class="property-gallery">
-
-    <div id="propertyThumbnails" class="property-thumbnails">
-
-        <!-- Thumbnails will be added automatically -->
-
     </div>
 
-</div>
-
-        <div class="property-details-content">
-
-            <span id="propertyDetailsStatus"
-                  class="property-status">
-            </span>
-
-            <h2 id="propertyDetailsTitle"></h2>
-
-            <p id="propertyDetailsLocation"></p>
-
-            <h3 id="propertyDetailsPrice"></h3>
-
-            <p id="propertyDetailsDescription"></p>
-
-            <a
-                id="propertyWhatsAppButton"
-                href="#"
-                target="_blank"
-                class="btn btn-primary">
-                📱 Enquire on WhatsApp
-            </a>
-
-         </div>
-
-    </div>
-
-</div>
-
-<script src="js/script.js"></script>
+    <!-- JAVASCRIPT -->
+    <script src="js/script.js"></script>
+    <script type="module" src="js/property-listings.js"></script>
 
 </body>
-
 </html>
