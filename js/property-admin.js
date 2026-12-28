@@ -1,76 +1,4 @@
-import { createClient } from
-    "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm";
 
-const SUPABASE_URL = "https://ospcafhxywbwhjgvnoxq.supabase.co";
-
-const SUPABASE_ANON_KEY =
-    "sb_publishable_7wjYcysMxhqjMOQu_gptKw_VqEXJY_U";
-
-const supabase = createClient(
-    SUPABASE_URL,
-    SUPABASE_ANON_KEY
-);
-
-const propertyList =
-    document.getElementById("propertyList");
-
-const logoutButton =
-    document.getElementById("logoutButton");
-
-
-// ================================
-// ADMIN CHECK
-// ================================
-
-async function checkAdmin() {
-
-    propertyList.textContent =
-        "Checking administrator access...";
-
-    const {
-        data: { user },
-        error
-    } = await supabase.auth.getUser();
-
-    if (error) {
-        propertyList.textContent =
-            "Login check error: " + error.message;
-        return false;
-    }
-
-    if (!user) {
-        propertyList.textContent =
-            "No administrator is logged in.";
-
-        window.location.href =
-            "admin-login.html";
-
-        return false;
-    }
-
-    propertyList.textContent =
-        "Administrator verified. Loading properties...";
-
-    const {
-        data,
-        error: roleError
-    } = await supabase
-        .from("user_roles")
-        .select("role")
-        .eq("user_id", user.id)
-        .single();
-
-    if (roleError) {
-
-        propertyList.textContent =
-            "Role error: " + roleError.message;
-
-        return false;
-    }
-
-    if (!data || data.role !== "admin") {
-
-        propertyList.textContent =
 import { createClient } from
     "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm";
 
@@ -79,7 +7,7 @@ const SUPABASE_URL =
 
 // KEEP YOUR EXISTING PUBLISHABLE KEY HERE
 const SUPABASE_ANON_KEY =
-    "PASTE YOUR EXISTING PUBLISHABLE KEY HERE";
+    "sb_publishable_7wjYcysMxhqjMOQu_gptKw_VqEXJY_U";
 
 const supabase = createClient(
     SUPABASE_URL,
