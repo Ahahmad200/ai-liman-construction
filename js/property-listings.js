@@ -7,7 +7,7 @@ const SUPABASE_URL =
 
 // Use the same existing publishable key
 const SUPABASE_ANON_KEY =
-    "PASTE YOUR EXISTING PUBLISHABLE KEY HERE";
+    "Psb_publishable_7wjYcysMxhqjMOQu_gptKw_VqEXJY_U";
 
 const supabase = createClient(
     SUPABASE_URL,
