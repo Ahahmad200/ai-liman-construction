@@ -13,136 +13,345 @@ const supabase = createClient(
     SUPABASE_ANON_KEY
 );
 
-// ELEMENTS
 
-const propertyList =
-    document.getElementById("propertyList");
+// ========================================
+// COMMON HELPERS
+// ========================================
 
-const logoutButton =
-    document.getElementById("logoutButton");
+function element(id) {
+    return document.getElementById(id);
+}
 
-const propertyForm =
-    document.getElementById("propertyForm");
+function showMessage(id, message, success = true) {
+    const target = element(id);
 
-const adminMessage =
-    document.getElementById("adminMessage");
+    if (!target) return;
 
-const propertyImages =
-    document.getElementById("propertyImages");
+    target.textContent = message;
+    target.style.color = success ? "#166534" : "#dc2626";
+}
 
-const imagePreview =
-    document.getElementById("imagePreview");
+function getFiles(id) {
+    return Array.from(element(id)?.files || []);
+}
 
-const imageCount =
-    document.getElementById("imageCount");
+function getChecked(id) {
+    return element(id).checked;
+}
 
-const formHeading =
-    document.getElementById("formHeading");
+function getValue(id) {
+    return element(id).value.trim();
+}
 
-const cancelEditButton =
-    document.getElementById("cancelEditButton");
+function setValue(id, value) {
+    element(id).value = value ?? "";
+}
 
-let editingPropertyId = null;
-let existingImageUrls = [];
-let previewObjectUrls = [];
+function setButtonLoading(button, loading, normalText) {
+    button.disabled = loading;
+    button.textContent = loading ? "Please wait..." : normalText;
+}
 
+function getExtension(file) {
+    const extension = file.name.includes(".")
+        ? file.name.split(".").pop().toLowerCase()
+        : "";
 
-// ================================
-// IMAGE PREVIEW
-// ================================
-
-function clearPreviewObjectUrls() {
-
-    previewObjectUrls.forEach(function(url) {
-        URL.revokeObjectURL(url);
-    });
-
-    previewObjectUrls = [];
+    return /^[a-z0-9]{1,8}$/.test(extension)
+        ? extension
+        : "jpg";
 }
 
 
-function renderImagePreview() {
+// ========================================
+// STORAGE HELPERS
+// ========================================
 
-    clearPreviewObjectUrls();
+async function uploadWebsiteImages(files, folder) {
 
-    imagePreview.innerHTML = "";
+    const uploaded = [];
 
-    const selectedFiles =
-        Array.from(propertyImages.files || []);
+    try {
 
-    const totalImages =
-        existingImageUrls.length + selectedFiles.length;
+        for (const file of files) {
 
-    imageCount.textContent =
-        totalImages + " photograph(s) in this advertisement.";
+            if (!file.type.startsWith("image/")) {
+                throw new Error(
+                    file.name + " is not a valid image."
+                );
+            }
 
-    // SHOW EXISTING PHOTOGRAPHS
+            const path =
+                folder + "/" +
+                crypto.randomUUID() + "." +
+                getExtension(file);
 
-    existingImageUrls.forEach(function(imageUrl, index) {
+            const { error } = await supabase.storage
+                .from("website-images")
+                .upload(path, file);
 
-        const item = document.createElement("div");
-        item.className = "preview-item";
+            if (error) throw error;
 
-        const image = document.createElement("img");
+            const { data } = supabase.storage
+                .from("website-images")
+                .getPublicUrl(path);
 
-        image.src = imageUrl;
-        image.alt = "Existing property photograph";
+            uploaded.push({
+                path: path,
+                url: data.publicUrl
+            });
+        }
 
-        const caption = document.createElement("p");
+        return uploaded;
 
-        caption.textContent =
-            "Existing photo " + (index + 1);
+    } catch (error) {
 
-        item.append(image, caption);
+        const paths = uploaded.map(item => item.path);
 
-        imagePreview.appendChild(item);
-    });
+        if (paths.length) {
+            await supabase.storage
+                .from("website-images")
+                .remove(paths);
+        }
 
-    // SHOW NEWLY SELECTED PHOTOGRAPHS
-
-    selectedFiles.forEach(function(file, index) {
-
-        const item = document.createElement("div");
-        item.className = "preview-item";
-
-        const image = document.createElement("img");
-
-        const objectUrl = URL.createObjectURL(file);
-
-        previewObjectUrls.push(objectUrl);
-
-        image.src = objectUrl;
-        image.alt = file.name;
-
-        const caption = document.createElement("p");
-
-        caption.textContent =
-            "New photo " + (index + 1);
-
-        item.append(image, caption);
-
-        imagePreview.appendChild(item);
-    });
-
-    if (totalImages === 0) {
-
-        imageCount.textContent =
-            "No photographs selected.";
+        throw error;
     }
 }
 
 
-// UPDATE PREVIEW WHEN FILES ARE SELECTED
+function getStoragePath(url, bucket) {
+
+    if (!url) return null;
+
+    try {
+
+        const marker =
+            "/storage/v1/object/public/" + bucket + "/";
+
+        const position = url.indexOf(marker);
+
+        if (position === -1) return null;
+
+        return decodeURIComponent(
+            url.substring(position + marker.length)
+        );
+
+    } catch {
+        return null;
+    }
+}
+
+
+async function removeWebsiteImages(urls) {
+
+    const paths = urls
+        .map(url => getStoragePath(url, "website-images"))
+        .filter(Boolean);
+
+    if (!paths.length) return;
+
+    const { error } = await supabase.storage
+        .from("website-images")
+        .remove(paths);
+
+    if (error) {
+        console.error("Image removal error:", error);
+        throw error;
+    }
+}
+
+
+// ========================================
+// IMAGE PREVIEW HELPER
+// ========================================
+
+function createPreviewManager(inputId, previewId) {
+
+    const input = element(inputId);
+    const preview = element(previewId);
+
+    let existingUrls = [];
+    let objectUrls = [];
+
+    function clearObjectUrls() {
+
+        objectUrls.forEach(url => {
+            URL.revokeObjectURL(url);
+        });
+
+        objectUrls = [];
+    }
+
+    function render() {
+
+        clearObjectUrls();
+
+        preview.innerHTML = "";
+
+        const files = getFiles(inputId);
+
+        const allImages = [
+            ...existingUrls.map(url => ({
+                url: url,
+                caption: "Existing photograph"
+            })),
+
+            ...files.map(file => {
+
+                const url = URL.createObjectURL(file);
+
+                objectUrls.push(url);
+
+                return {
+                    url: url,
+                    caption: file.name
+                };
+            })
+        ];
+
+        allImages.forEach((item, index) => {
+
+            const wrapper = document.createElement("div");
+            wrapper.className = "preview-item";
+
+            const image = document.createElement("img");
+
+            image.src = item.url;
+            image.alt = item.caption;
+
+            const caption = document.createElement("p");
+
+            caption.textContent =
+                item.caption + " (" + (index + 1) + ")";
+
+            wrapper.append(image, caption);
+
+            preview.appendChild(wrapper);
+        });
+    }
+
+    input.addEventListener("change", render);
+
+    function setExisting(urls) {
+        existingUrls = Array.isArray(urls)
+            ? [...urls]
+            : [];
+
+        render();
+    }
+
+    function clear() {
+        existingUrls = [];
+        clearObjectUrls();
+        preview.innerHTML = "";
+        input.value = "";
+    }
+
+    function getExisting() {
+        return [...existingUrls];
+    }
+
+    return {
+        render,
+        setExisting,
+        clear,
+        getExisting
+    };
+}
+
+
+// ========================================
+// PROPERTY MANAGEMENT
+// ========================================
+
+const propertyList = element("propertyList");
+const logoutButton = element("logoutButton");
+const propertyForm = element("propertyForm");
+const adminMessage = element("adminMessage");
+const propertyImages = element("propertyImages");
+const imagePreview = element("imagePreview");
+const imageCount = element("imageCount");
+const formHeading = element("formHeading");
+const cancelEditButton = element("cancelEditButton");
+
+let editingPropertyId = null;
+let existingPropertyImages = [];
+let propertyPreviewUrls = [];
+
+function clearPropertyPreviewUrls() {
+
+    propertyPreviewUrls.forEach(url => {
+        URL.revokeObjectURL(url);
+    });
+
+    propertyPreviewUrls = [];
+}
+
+
+function renderPropertyImagePreview() {
+
+    clearPropertyPreviewUrls();
+
+    imagePreview.innerHTML = "";
+
+    const files = getFiles("propertyImages");
+
+    const total =
+        existingPropertyImages.length + files.length;
+
+    imageCount.textContent =
+        total + " photograph(s) selected.";
+
+    existingPropertyImages.forEach((url, index) => {
+
+        const item = document.createElement("div");
+        item.className = "preview-item";
+
+        const image = document.createElement("img");
+        image.src = url;
+        image.alt = "Existing property photograph";
+
+        const caption = document.createElement("p");
+        caption.textContent = "Existing photo " + (index + 1);
+
+        item.append(image, caption);
+        imagePreview.appendChild(item);
+    });
+
+    files.forEach((file, index) => {
+
+        const item = document.createElement("div");
+        item.className = "preview-item";
+
+        const image = document.createElement("img");
+
+        const url = URL.createObjectURL(file);
+        propertyPreviewUrls.push(url);
+
+        image.src = url;
+        image.alt = file.name;
+
+        const caption = document.createElement("p");
+        caption.textContent = "New photo " + (index + 1);
+
+        item.append(image, caption);
+        imagePreview.appendChild(item);
+    });
+
+    if (!total) {
+        imageCount.textContent = "No photographs selected.";
+    }
+}
 
 propertyImages.addEventListener(
     "change",
-    renderImagePreview
+    renderPropertyImagePreview
 );
 
 
-// ================================
-// ADMIN CHECK
-// ================================
+// ========================================
+// ADMIN AUTHENTICATION
+// ========================================
 
 async function checkAdmin() {
 
@@ -155,9 +364,6 @@ async function checkAdmin() {
     } = await supabase.auth.getUser();
 
     if (error || !user) {
-
-        propertyList.textContent =
-            "Administrator login required.";
 
         window.location.href = "admin-login.html";
 
@@ -180,6 +386,8 @@ async function checkAdmin() {
 
         await supabase.auth.signOut();
 
+        window.location.href = "admin-login.html";
+
         return false;
     }
 
@@ -187,32 +395,26 @@ async function checkAdmin() {
 }
 
 
-// ================================
+// ========================================
 // LOAD PROPERTIES
-// ================================
+// ========================================
 
 async function loadProperties() {
 
-    propertyList.textContent =
-        "Loading properties...";
+    propertyList.textContent = "Loading properties...";
 
     try {
 
-        const {
-            data,
-            error
-        } = await supabase
+        const { data, error } = await supabase
             .from("properties")
             .select("*")
-            .order("created_at", {
-                ascending: false
-            });
+            .order("created_at", { ascending: false });
 
         if (error) throw error;
 
         propertyList.innerHTML = "";
 
-        if (!data || data.length === 0) {
+        if (!data?.length) {
 
             propertyList.textContent =
                 "No properties have been added yet.";
@@ -220,28 +422,23 @@ async function loadProperties() {
             return;
         }
 
-        data.forEach(function(property) {
+        data.forEach(property => {
 
-            const item =
-                document.createElement("div");
-
+            const item = document.createElement("div");
             item.className = "admin-property";
 
             const title = document.createElement("h3");
             title.textContent = property.title;
 
             const type = document.createElement("p");
-            type.textContent =
-                "Type: " + property.property_type;
+            type.textContent = "Type: " + property.property_type;
 
             const status = document.createElement("p");
-            status.textContent =
-                "Status: " + property.status;
+            status.textContent = "Status: " + property.status;
 
             const location = document.createElement("p");
             location.textContent =
-                "Location: " +
-                (property.location || "Not specified");
+                "Location: " + (property.location || "Not specified");
 
             const price = document.createElement("p");
             price.textContent =
@@ -251,8 +448,7 @@ async function loadProperties() {
                     : "Not specified");
 
             const description = document.createElement("p");
-            description.textContent =
-                property.description || "";
+            description.textContent = property.description || "";
 
             item.append(
                 title,
@@ -263,71 +459,47 @@ async function loadProperties() {
                 description
             );
 
-            // PROPERTY PHOTOGRAPHS
-
             const images = Array.isArray(property.images)
                 ? property.images
                 : [];
 
-            const photoContainer =
-                document.createElement("div");
+            const photoContainer = document.createElement("div");
 
-            images.forEach(function(imageUrl) {
+            images.forEach(url => {
 
-                const image =
-                    document.createElement("img");
+                const image = document.createElement("img");
 
-                image.src = imageUrl;
+                image.src = url;
                 image.alt = property.title;
 
                 photoContainer.appendChild(image);
             });
 
-            if (images.length > 0) {
+            const photoCount = document.createElement("p");
 
-                const photoCount =
-                    document.createElement("p");
+            photoCount.textContent =
+                images.length + " photograph(s) uploaded.";
 
-                photoCount.textContent =
-                    images.length + " photograph(s) uploaded.";
+            item.append(photoCount, photoContainer);
 
-                item.append(photoCount, photoContainer);
-
-            } else {
-
-                const noPhotos =
-                    document.createElement("p");
-
-                noPhotos.textContent =
-                    "No photographs uploaded.";
-
-                item.appendChild(noPhotos);
-            }
-
-            // EDIT BUTTON
-
-            const editButton =
-                document.createElement("button");
+            const editButton = document.createElement("button");
 
             editButton.textContent = "Edit Property";
             editButton.type = "button";
             editButton.className = "admin-button";
 
-            editButton.addEventListener("click", function() {
+            editButton.addEventListener("click", () => {
                 editProperty(property);
             });
 
-            // DELETE BUTTON
-
-            const deleteButton =
-                document.createElement("button");
+            const deleteButton = document.createElement("button");
 
             deleteButton.textContent = "Delete Property";
             deleteButton.type = "button";
             deleteButton.className = "admin-button";
             deleteButton.style.background = "#dc2626";
 
-            deleteButton.addEventListener("click", function() {
+            deleteButton.addEventListener("click", () => {
                 deleteProperty(property);
             });
 
@@ -346,127 +518,91 @@ async function loadProperties() {
 }
 
 
-// ================================
+// ========================================
 // EDIT PROPERTY
-// ================================
+// ========================================
 
 function editProperty(property) {
 
     editingPropertyId = property.id;
 
-    existingImageUrls =
-        Array.isArray(property.images)
-            ? [...property.images]
-            : [];
+    existingPropertyImages = Array.isArray(property.images)
+        ? [...property.images]
+        : [];
 
-    document.getElementById("title").value =
-        property.title || "";
-
-    document.getElementById("propertyType").value =
-        property.property_type || "";
-
-    document.getElementById("status").value =
-        property.status || "";
-
-    document.getElementById("location").value =
-        property.location || "";
-
-    document.getElementById("price").value =
-        property.price ?? "";
-
-    document.getElementById("description").value =
-        property.description || "";
+    setValue("title", property.title);
+    setValue("propertyType", property.property_type);
+    setValue("status", property.status);
+    setValue("location", property.location);
+    setValue("price", property.price);
+    setValue("description", property.description);
 
     propertyImages.value = "";
 
-    formHeading.textContent =
-        "Edit Property";
+    formHeading.textContent = "Edit Property";
 
-    const submitButton =
-        propertyForm.querySelector('button[type="submit"]');
+    propertyForm.querySelector(
+        'button[type="submit"]'
+    ).textContent = "Update Property";
 
-    submitButton.textContent =
-        "Update Property";
-
-    cancelEditButton.style.display =
-        "inline-block";
+    cancelEditButton.style.display = "inline-block";
 
     adminMessage.textContent =
         "Editing: " + property.title +
-        ". Existing photographs will be preserved. " +
-        "Select additional photographs if needed.";
+        ". Existing photographs will be preserved.";
 
-    renderImagePreview();
+    renderPropertyImagePreview();
 
-    propertyForm.scrollIntoView({
-        behavior: "smooth"
-    });
+    propertyForm.scrollIntoView({ behavior: "smooth" });
 }
 
 
-// ================================
-// RESET FORM
-// ================================
+// ========================================
+// RESET PROPERTY FORM
+// ========================================
 
-function resetEditMode() {
+function resetPropertyForm() {
 
     editingPropertyId = null;
+    existingPropertyImages = [];
 
-    existingImageUrls = [];
-
-    clearPreviewObjectUrls();
+    clearPropertyPreviewUrls();
 
     propertyForm.reset();
 
     imagePreview.innerHTML = "";
 
-    imageCount.textContent =
-        "No photographs selected.";
+    imageCount.textContent = "No photographs selected.";
 
-    formHeading.textContent =
-        "Add New Property";
+    formHeading.textContent = "Add New Property";
 
-    const submitButton =
-        propertyForm.querySelector('button[type="submit"]');
+    propertyForm.querySelector(
+        'button[type="submit"]'
+    ).textContent = "Save Property";
 
-    submitButton.textContent =
-        "Save Property";
-
-    cancelEditButton.style.display =
-        "none";
+    cancelEditButton.style.display = "none";
 }
 
+cancelEditButton.addEventListener("click", () => {
 
-// CANCEL EDITING
+    resetPropertyForm();
 
-cancelEditButton.addEventListener(
-    "click",
-    function() {
-
-        resetEditMode();
-
-        adminMessage.textContent =
-            "Editing cancelled.";
-    }
-);
+    adminMessage.textContent = "Editing cancelled.";
+});
 
 
-// ================================
+// ========================================
 // DELETE PROPERTY
-// ================================
+// ========================================
 
 async function deleteProperty(property) {
 
-    const confirmed = confirm(
-        "Are you sure you want to permanently delete '" +
-        property.title +
+    if (!confirm(
+        "Permanently delete '" + property.title +
         "' and its photographs?"
-    );
+    )) return;
 
-    if (!confirmed) return;
-
-    adminMessage.textContent =
-        "Deleting property...";
+    adminMessage.textContent = "Deleting property...";
 
     try {
 
@@ -477,52 +613,30 @@ async function deleteProperty(property) {
 
         if (error) throw error;
 
-        const imagePaths =
-            (property.images || [])
-                .map(function(imageUrl) {
+        const paths = (property.images || [])
+            .map(url => getStoragePath(url, "property-images"))
+            .filter(Boolean);
 
-                    const marker =
-                        "/storage/v1/object/public/property-images/";
+        if (paths.length) {
 
-                    const position =
-                        imageUrl.indexOf(marker);
-
-                    if (position === -1) return null;
-
-                    return decodeURIComponent(
-                        imageUrl.substring(
-                            position + marker.length
-                        )
-                    );
-
-                })
-                .filter(Boolean);
-
-        if (imagePaths.length > 0) {
-
-            const { error: storageError } =
-                await supabase.storage
-                    .from("property-images")
-                    .remove(imagePaths);
+            const { error: storageError } = await supabase.storage
+                .from("property-images")
+                .remove(paths);
 
             if (storageError) {
-
-                adminMessage.textContent =
-                    "Property deleted, but some photographs could not be removed: " +
-                    storageError.message;
-
-                await loadProperties();
-
-                return;
+                throw new Error(
+                    "Property deleted, but image cleanup failed: " +
+                    storageError.message
+                );
             }
         }
 
         if (editingPropertyId === property.id) {
-            resetEditMode();
+            resetPropertyForm();
         }
 
         adminMessage.textContent =
-            "Property and photographs deleted successfully!";
+            "Property deleted successfully!";
 
         await loadProperties();
 
@@ -536,202 +650,1090 @@ async function deleteProperty(property) {
 }
 
 
-// ================================
-// SAVE OR UPDATE PROPERTY
-// ================================
+// ========================================
+// SAVE PROPERTY
+// ========================================
 
-propertyForm.addEventListener(
+propertyForm.addEventListener("submit", async event => {
+
+    event.preventDefault();
+
+    const button = propertyForm.querySelector(
+        'button[type="submit"]'
+    );
+
+    const wasEditing = Boolean(editingPropertyId);
+
+    setButtonLoading(button, true, "Save Property");
+
+    adminMessage.textContent = "Saving property...";
+
+    const uploadedPaths = [];
+
+    try {
+
+        const imageUrls = [...existingPropertyImages];
+
+        for (const file of getFiles("propertyImages")) {
+
+            if (!file.type.startsWith("image/")) {
+                throw new Error(file.name + " is not an image.");
+            }
+
+            const path =
+                crypto.randomUUID() + "." + getExtension(file);
+
+            const { error } = await supabase.storage
+                .from("property-images")
+                .upload(path, file);
+
+            if (error) throw error;
+
+            uploadedPaths.push(path);
+
+            const { data } = supabase.storage
+                .from("property-images")
+                .getPublicUrl(path);
+
+            imageUrls.push(data.publicUrl);
+        }
+
+        const propertyData = {
+            title: getValue("title"),
+            property_type: element("propertyType").value,
+            status: element("status").value,
+            location: getValue("location"),
+            price: element("price").value
+                ? Number(element("price").value)
+                : null,
+            description: getValue("description"),
+            images: imageUrls
+        };
+
+        let error;
+
+        if (editingPropertyId) {
+
+            ({ error } = await supabase
+                .from("properties")
+                .update(propertyData)
+                .eq("id", editingPropertyId));
+
+        } else {
+
+            ({ error } = await supabase
+                .from("properties")
+                .insert([propertyData]));
+        }
+
+        if (error) throw error;
+
+        resetPropertyForm();
+
+        adminMessage.textContent =
+            wasEditing
+                ? "Property updated successfully!"
+                : "Property added successfully!";
+
+        await loadProperties();
+
+    } catch (error) {
+
+        console.error(error);
+
+        if (uploadedPaths.length) {
+
+            await supabase.storage
+                .from("property-images")
+                .remove(uploadedPaths);
+        }
+
+        adminMessage.textContent =
+            "Property error: " + error.message;
+
+    } finally {
+
+        button.disabled = false;
+
+        button.textContent =
+            editingPropertyId
+                ? "Update Property"
+                : "Save Property";
+    }
+});
+
+
+// ========================================
+// GENERIC CONTENT LIST
+// ========================================
+
+function makeContentCard(record, fields, images, edit, remove) {
+
+    const card = document.createElement("div");
+    card.className = "admin-list-item";
+
+    const heading = document.createElement("h3");
+    heading.textContent = record[fields.title] || "Untitled";
+
+    card.appendChild(heading);
+
+    fields.details.forEach(field => {
+
+        const paragraph = document.createElement("p");
+
+        paragraph.textContent =
+            field.label + ": " + (record[field.key] || "Not specified");
+
+        card.appendChild(paragraph);
+    });
+
+    const imageContainer = document.createElement("div");
+
+    images.forEach(url => {
+
+        const image = document.createElement("img");
+
+        image.src = url;
+        image.alt = record[fields.title] || "Website photograph";
+
+        imageContainer.appendChild(image);
+    });
+
+    card.appendChild(imageContainer);
+
+    const editButton = document.createElement("button");
+
+    editButton.type = "button";
+    editButton.className = "admin-button";
+    editButton.textContent = "Edit";
+
+    editButton.addEventListener("click", edit);
+
+    const deleteButton = document.createElement("button");
+
+    deleteButton.type = "button";
+    deleteButton.className = "admin-button";
+    deleteButton.style.background = "#dc2626";
+    deleteButton.textContent = "Delete";
+
+    deleteButton.addEventListener("click", remove);
+
+    card.append(editButton, deleteButton);
+
+    return card;
+}
+
+
+// ========================================
+// GENERIC LOAD CONTENT
+// ========================================
+
+async function loadContent(table, listId, fields, imageField, edit, remove) {
+
+    const list = element(listId);
+
+    list.textContent = "Loading...";
+
+    try {
+
+        const { data, error } = await supabase
+            .from(table)
+            .select("*")
+            .order("display_order", { ascending: true });
+
+        if (error) throw error;
+
+        list.innerHTML = "";
+
+        if (!data?.length) {
+
+            list.textContent = "No records have been added yet.";
+
+            return;
+        }
+
+        data.forEach(record => {
+
+            const images = Array.isArray(record[imageField])
+                ? record[imageField]
+                : record[imageField]
+                    ? [record[imageField]]
+                    : [];
+
+            const card = makeContentCard(
+                record,
+                fields,
+                images,
+                () => edit(record),
+                () => remove(record)
+            );
+
+            list.appendChild(card);
+        });
+
+    } catch (error) {
+
+        list.textContent =
+            "Loading error: " + error.message;
+
+        console.error(error);
+    }
+}
+
+
+// ========================================
+// PROJECT MANAGEMENT
+// ========================================
+
+const projectPreview = createPreviewManager(
+    "projectImages",
+    "projectImagePreview"
+);
+
+let editingProjectId = null;
+
+async function loadProjects() {
+
+    await loadContent(
+        "website_projects",
+        "projectList",
+        {
+            title: "title",
+            details: [
+                { key: "category", label: "Category" },
+                { key: "location", label: "Location" },
+                { key: "status", label: "Status" },
+                { key: "is_published", label: "Published" }
+            ]
+        },
+        "images",
+        editProject,
+        deleteProject
+    );
+}
+
+
+function editProject(project) {
+
+    editingProjectId = project.id;
+
+    setValue("projectId", project.id);
+    setValue("projectTitle", project.title);
+    setValue("projectCategory", project.category);
+    setValue("projectLocation", project.location);
+    setValue("projectStatus", project.status);
+    setValue("projectDescription", project.description);
+    setValue("projectOrder", project.display_order);
+
+    element("projectPublished").checked =
+        project.is_published;
+
+    element("projectImages").value = "";
+
+    projectPreview.setExisting(project.images || []);
+
+    element("cancelProjectEdit").style.display = "inline-block";
+
+    element("projectForm").querySelector(
+        'button[type="submit"]'
+    ).textContent = "Update Project";
+
+    element("projectForm").scrollIntoView({ behavior: "smooth" });
+}
+
+
+function resetProjectForm() {
+
+    editingProjectId = null;
+
+    element("projectForm").reset();
+
+    setValue("projectOrder", "0");
+
+    element("projectPublished").checked = true;
+
+    projectPreview.clear();
+
+    element("cancelProjectEdit").style.display = "none";
+
+    element("projectForm").querySelector(
+        'button[type="submit"]'
+    ).textContent = "Save Project";
+}
+
+
+element("cancelProjectEdit").addEventListener("click", () => {
+
+    resetProjectForm();
+
+    showMessage("projectMessage", "Editing cancelled.");
+});
+
+
+element("projectForm").addEventListener("submit", async event => {
+
+    event.preventDefault();
+
+    const button = element("projectForm").querySelector(
+        'button[type="submit"]'
+    );
+
+    const wasEditing = Boolean(editingProjectId);
+
+    setButtonLoading(button, true, "Save Project");
+
+    showMessage("projectMessage", "Saving project...");
+
+    let uploaded = [];
+
+    try {
+
+        const images = projectPreview.getExisting();
+
+        uploaded = await uploadWebsiteImages(
+            getFiles("projectImages"),
+            "projects"
+        );
+
+        uploaded.forEach(item => images.push(item.url));
+
+        const projectData = {
+
+            title: getValue("projectTitle"),
+            category: element("projectCategory").value,
+            location: getValue("projectLocation"),
+            status: element("projectStatus").value,
+            description: getValue("projectDescription"),
+            images: images,
+            display_order: Number(element("projectOrder").value || 0),
+            is_published: getChecked("projectPublished")
+        };
+
+        let error;
+
+        if (editingProjectId) {
+
+            ({ error } = await supabase
+                .from("website_projects")
+                .update(projectData)
+                .eq("id", editingProjectId));
+
+        } else {
+
+            ({ error } = await supabase
+                .from("website_projects")
+                .insert([projectData]));
+        }
+
+        if (error) throw error;
+
+        resetProjectForm();
+
+        showMessage(
+            "projectMessage",
+            wasEditing
+                ? "Project updated successfully!"
+                : "Project added successfully!"
+        );
+
+        await loadProjects();
+
+    } catch (error) {
+
+        if (uploaded.length) {
+            await removeWebsiteImages(
+                uploaded.map(item => item.url)
+            );
+        }
+
+        showMessage(
+            "projectMessage",
+            "Project error: " + error.message,
+            false
+        );
+
+        console.error(error);
+
+    } finally {
+
+        button.disabled = false;
+
+        button.textContent =
+            editingProjectId ? "Update Project" : "Save Project";
+    }
+});
+
+
+async function deleteProject(project) {
+
+    if (!confirm(
+        "Delete project '" + project.title + "' and its photographs?"
+    )) return;
+
+    try {
+
+        const { error } = await supabase
+            .from("website_projects")
+            .delete()
+            .eq("id", project.id);
+
+        if (error) throw error;
+
+        await removeWebsiteImages(project.images || []);
+
+        if (editingProjectId === project.id) {
+            resetProjectForm();
+        }
+
+        showMessage("projectMessage", "Project deleted successfully!");
+
+        await loadProjects();
+
+    } catch (error) {
+
+        showMessage(
+            "projectMessage",
+            "Delete error: " + error.message,
+            false
+        );
+    }
+}
+
+
+// ========================================
+// OFFICIALS MANAGEMENT
+// ========================================
+
+const teamPreview = createPreviewManager(
+    "teamPhoto",
+    "teamPhotoPreview"
+);
+
+let editingTeamId = null;
+let existingTeamPhoto = null;
+
+async function loadTeam() {
+
+    await loadContent(
+        "website_team_members",
+        "teamList",
+        {
+            title: "full_name",
+            details: [
+                { key: "position", label: "Position" },
+                { key: "is_published", label: "Published" }
+            ]
+        },
+        "photo_url",
+        editTeam,
+        deleteTeam
+    );
+}
+
+
+function editTeam(member) {
+
+    editingTeamId = member.id;
+    existingTeamPhoto = member.photo_url || null;
+
+    setValue("teamMemberId", member.id);
+    setValue("teamName", member.full_name);
+    setValue("teamPosition", member.position);
+    setValue("teamBiography", member.biography);
+    setValue("teamOrder", member.display_order);
+
+    element("teamPublished").checked = member.is_published;
+
+    element("teamPhoto").value = "";
+
+    teamPreview.setExisting(
+        existingTeamPhoto ? [existingTeamPhoto] : []
+    );
+
+    element("cancelTeamEdit").style.display = "inline-block";
+
+    element("teamForm").querySelector(
+        'button[type="submit"]'
+    ).textContent = "Update Official";
+
+    element("teamForm").scrollIntoView({ behavior: "smooth" });
+}
+
+
+function resetTeamForm() {
+
+    editingTeamId = null;
+    existingTeamPhoto = null;
+
+    element("teamForm").reset();
+
+    setValue("teamOrder", "0");
+
+    element("teamPublished").checked = true;
+
+    teamPreview.clear();
+
+    element("cancelTeamEdit").style.display = "none";
+
+    element("teamForm").querySelector(
+        'button[type="submit"]'
+    ).textContent = "Save Official";
+}
+
+
+element("cancelTeamEdit").addEventListener("click", () => {
+
+    resetTeamForm();
+
+    showMessage("teamMessage", "Editing cancelled.");
+});
+
+
+element("teamForm").addEventListener("submit", async event => {
+
+    event.preventDefault();
+
+    const button = element("teamForm").querySelector(
+        'button[type="submit"]'
+    );
+
+    const wasEditing = Boolean(editingTeamId);
+
+    setButtonLoading(button, true, "Save Official");
+
+    showMessage("teamMessage", "Saving official...");
+
+    let uploaded = [];
+
+    try {
+
+        let photoUrl = existingTeamPhoto;
+
+        const files = getFiles("teamPhoto");
+
+        if (files.length) {
+
+            uploaded = await uploadWebsiteImages(
+                files.slice(0, 1),
+                "officials"
+            );
+
+            photoUrl = uploaded[0].url;
+        }
+
+        const teamData = {
+
+            full_name: getValue("teamName"),
+            position: getValue("teamPosition"),
+            biography: getValue("teamBiography"),
+            photo_url: photoUrl,
+            display_order: Number(element("teamOrder").value || 0),
+            is_published: getChecked("teamPublished")
+        };
+
+        let error;
+
+        if (editingTeamId) {
+
+            ({ error } = await supabase
+                .from("website_team_members")
+                .update(teamData)
+                .eq("id", editingTeamId));
+
+        } else {
+
+            ({ error } = await supabase
+                .from("website_team_members")
+                .insert([teamData]));
+        }
+
+        if (error) throw error;
+
+        if (
+            wasEditing &&
+            uploaded.length &&
+            existingTeamPhoto &&
+            existingTeamPhoto !== photoUrl
+        ) {
+            try {
+                await removeWebsiteImages([existingTeamPhoto]);
+            } catch (cleanupError) {
+                console.error(cleanupError);
+            }
+        }
+
+        resetTeamForm();
+
+        showMessage(
+            "teamMessage",
+            wasEditing
+                ? "Official updated successfully!"
+                : "Official added successfully!"
+        );
+
+        await loadTeam();
+
+    } catch (error) {
+
+        if (uploaded.length) {
+            await removeWebsiteImages(
+                uploaded.map(item => item.url)
+            );
+        }
+
+        showMessage(
+            "teamMessage",
+            "Official error: " + error.message,
+            false
+        );
+
+        console.error(error);
+
+    } finally {
+
+        button.disabled = false;
+
+        button.textContent =
+            editingTeamId ? "Update Official" : "Save Official";
+    }
+});
+
+
+async function deleteTeam(member) {
+
+    if (!confirm(
+        "Delete official '" + member.full_name + "'?"
+    )) return;
+
+    try {
+
+        const { error } = await supabase
+            .from("website_team_members")
+            .delete()
+            .eq("id", member.id);
+
+        if (error) throw error;
+
+        if (member.photo_url) {
+            await removeWebsiteImages([member.photo_url]);
+        }
+
+        if (editingTeamId === member.id) {
+            resetTeamForm();
+        }
+
+        showMessage("teamMessage", "Official deleted successfully!");
+
+        await loadTeam();
+
+    } catch (error) {
+
+        showMessage(
+            "teamMessage",
+            "Delete error: " + error.message,
+            false
+        );
+    }
+}
+
+
+// ========================================
+// ADVERTISEMENT MANAGEMENT
+// ========================================
+
+const advertisementPreview = createPreviewManager(
+    "advertisementImages",
+    "advertisementImagePreview"
+);
+
+let editingAdvertisementId = null;
+
+async function loadAdvertisements() {
+
+    await loadContent(
+        "website_advertisements",
+        "advertisementList",
+        {
+            title: "title",
+            details: [
+                { key: "category", label: "Category" },
+                { key: "link_url", label: "Destination" },
+                { key: "is_published", label: "Published" }
+            ]
+        },
+        "images",
+        editAdvertisement,
+        deleteAdvertisement
+    );
+}
+
+
+function editAdvertisement(ad) {
+
+    editingAdvertisementId = ad.id;
+
+    setValue("advertisementId", ad.id);
+    setValue("advertisementTitle", ad.title);
+    setValue("advertisementCategory", ad.category);
+    setValue("advertisementDescription", ad.description);
+    setValue("advertisementLink", ad.link_url);
+    setValue("advertisementOrder", ad.display_order);
+
+    element("advertisementPublished").checked =
+        ad.is_published;
+
+    element("advertisementImages").value = "";
+
+    advertisementPreview.setExisting(ad.images || []);
+
+    element("cancelAdvertisementEdit").style.display = "inline-block";
+
+    element("advertisementForm").querySelector(
+        'button[type="submit"]'
+    ).textContent = "Update Advertisement";
+
+    element("advertisementForm").scrollIntoView({
+        behavior: "smooth"
+    });
+}
+
+
+function resetAdvertisementForm() {
+
+    editingAdvertisementId = null;
+
+    element("advertisementForm").reset();
+
+    setValue("advertisementOrder", "0");
+
+    element("advertisementPublished").checked = true;
+
+    advertisementPreview.clear();
+
+    element("cancelAdvertisementEdit").style.display = "none";
+
+    element("advertisementForm").querySelector(
+        'button[type="submit"]'
+    ).textContent = "Save Advertisement";
+}
+
+
+element("cancelAdvertisementEdit").addEventListener("click", () => {
+
+    resetAdvertisementForm();
+
+    showMessage(
+        "advertisementMessage",
+        "Editing cancelled."
+    );
+});
+
+
+element("advertisementForm").addEventListener(
     "submit",
-    async function(event) {
+    async event => {
 
         event.preventDefault();
 
-        const submitButton =
-            propertyForm.querySelector('button[type="submit"]');
+        const button = element("advertisementForm").querySelector(
+            'button[type="submit"]'
+        );
 
-        submitButton.disabled = true;
+        const wasEditing = Boolean(editingAdvertisementId);
 
-        submitButton.textContent =
-            "Please wait...";
+        setButtonLoading(button, true, "Save Advertisement");
 
-        adminMessage.textContent =
-            editingPropertyId
-                ? "Updating property and photographs..."
-                : "Saving property and photographs...";
+        showMessage(
+            "advertisementMessage",
+            "Saving advertisement..."
+        );
 
-        const newlyUploadedPaths = [];
+        let uploaded = [];
 
         try {
 
-            const title =
-                document.getElementById("title").value.trim();
+            const images = advertisementPreview.getExisting();
 
-            const propertyType =
-                document.getElementById("propertyType").value;
+            uploaded = await uploadWebsiteImages(
+                getFiles("advertisementImages"),
+                "advertisements"
+            );
 
-            const status =
-                document.getElementById("status").value;
+            uploaded.forEach(item => images.push(item.url));
 
-            const location =
-                document.getElementById("location").value.trim();
+            const advertisementData = {
 
-            const price =
-                document.getElementById("price").value;
-
-            const description =
-                document.getElementById("description").value.trim();
-
-            const files =
-                Array.from(propertyImages.files || []);
-
-            const imageUrls = [...existingImageUrls];
-
-            // UPLOAD ALL SELECTED PHOTOGRAPHS
-
-            for (const file of files) {
-
-                if (!file.type.startsWith("image/")) {
-                    throw new Error(
-                        file.name + " is not a valid image."
-                    );
-                }
-
-                const extension =
-                    file.name.includes(".")
-                        ? file.name.split(".").pop().toLowerCase()
-                        : "jpg";
-
-                const filePath =
-                    `${crypto.randomUUID()}.${extension}`;
-
-                const { error: uploadError } =
-                    await supabase.storage
-                        .from("property-images")
-                        .upload(filePath, file);
-
-                if (uploadError) throw uploadError;
-
-                newlyUploadedPaths.push(filePath);
-
-                const { data: urlData } =
-                    supabase.storage
-                        .from("property-images")
-                        .getPublicUrl(filePath);
-
-                imageUrls.push(urlData.publicUrl);
-            }
-
-            const propertyData = {
-
-                title: title,
-                property_type: propertyType,
-                status: status,
-                location: location,
-                price: price ? Number(price) : null,
-                description: description,
-                images: imageUrls
+                title: getValue("advertisementTitle"),
+                category: element("advertisementCategory").value,
+                description: getValue("advertisementDescription"),
+                link_url: getValue("advertisementLink"),
+                images: images,
+                display_order: Number(
+                    element("advertisementOrder").value || 0
+                ),
+                is_published: getChecked("advertisementPublished")
             };
 
-            // UPDATE EXISTING PROPERTY
+            let error;
 
-            if (editingPropertyId) {
+            if (editingAdvertisementId) {
 
-                const { error } = await supabase
-                    .from("properties")
-                    .update(propertyData)
-                    .eq("id", editingPropertyId);
-
-                if (error) throw error;
-
-                adminMessage.textContent =
-                    "Property updated successfully! " +
-                    imageUrls.length +
-                    " photograph(s) saved.";
+                ({ error } = await supabase
+                    .from("website_advertisements")
+                    .update(advertisementData)
+                    .eq("id", editingAdvertisementId));
 
             } else {
 
-                // CREATE NEW PROPERTY
-
-                const { error } = await supabase
-                    .from("properties")
-                    .insert([propertyData]);
-
-                if (error) throw error;
-
-                adminMessage.textContent =
-                    "Property saved successfully! " +
-                    imageUrls.length +
-                    " photograph(s) uploaded.";
+                ({ error } = await supabase
+                    .from("website_advertisements")
+                    .insert([advertisementData]));
             }
 
-            resetEditMode();
+            if (error) throw error;
 
-            await loadProperties();
+            resetAdvertisementForm();
+
+            showMessage(
+                "advertisementMessage",
+                wasEditing
+                    ? "Advertisement updated successfully!"
+                    : "Advertisement added successfully!"
+            );
+
+            await loadAdvertisements();
 
         } catch (error) {
 
-            console.error("Property save error:", error);
-
-            // CLEAN UP NEW UPLOADS IF DATABASE SAVE FAILED
-
-            if (newlyUploadedPaths.length > 0) {
-
-                const { error: cleanupError } =
-                    await supabase.storage
-                        .from("property-images")
-                        .remove(newlyUploadedPaths);
-
-                if (cleanupError) {
-                    console.error(
-                        "Image cleanup error:",
-                        cleanupError
-                    );
-                }
+            if (uploaded.length) {
+                await removeWebsiteImages(
+                    uploaded.map(item => item.url)
+                );
             }
 
-            adminMessage.textContent =
-                "Error: " + error.message;
+            showMessage(
+                "advertisementMessage",
+                "Advertisement error: " + error.message,
+                false
+            );
+
+            console.error(error);
 
         } finally {
 
-            submitButton.disabled = false;
+            button.disabled = false;
 
-            submitButton.textContent =
-                editingPropertyId
-                    ? "Update Property"
-                    : "Save Property";
+            button.textContent =
+                editingAdvertisementId
+                    ? "Update Advertisement"
+                    : "Save Advertisement";
         }
     }
 );
 
 
-// ================================
-// LOGOUT
-// ================================
+async function deleteAdvertisement(ad) {
 
-logoutButton.addEventListener(
-    "click",
-    async function() {
+    if (!confirm(
+        "Delete advertisement '" + ad.title +
+        "' and its photographs?"
+    )) return;
 
-        await supabase.auth.signOut();
+    try {
 
-        window.location.href =
-            "admin-login.html";
+        const { error } = await supabase
+            .from("website_advertisements")
+            .delete()
+            .eq("id", ad.id);
+
+        if (error) throw error;
+
+        await removeWebsiteImages(ad.images || []);
+
+        if (editingAdvertisementId === ad.id) {
+            resetAdvertisementForm();
+        }
+
+        showMessage(
+            "advertisementMessage",
+            "Advertisement deleted successfully!"
+        );
+
+        await loadAdvertisements();
+
+    } catch (error) {
+
+        showMessage(
+            "advertisementMessage",
+            "Delete error: " + error.message,
+            false
+        );
     }
+}
+
+
+// ========================================
+// HOMEPAGE HERO IMAGE MANAGEMENT
+// ========================================
+
+const heroPreview = createPreviewManager(
+    "heroImage",
+    "heroImagePreview"
 );
 
+let existingHeroImage = null;
 
-// ================================
-// START ADMIN DASHBOARD
-// ================================
+
+async function loadHeroImage() {
+
+    try {
+
+        const { data, error } = await supabase
+            .from("website_settings")
+            .select("setting_value")
+            .eq("setting_key", "homepage_hero")
+            .maybeSingle();
+
+        if (error) throw error;
+
+        existingHeroImage =
+            data?.setting_value?.url || null;
+
+        heroPreview.setExisting(
+            existingHeroImage ? [existingHeroImage] : []
+        );
+
+    } catch (error) {
+
+        showMessage(
+            "heroMessage",
+            "Could not load homepage image: " + error.message,
+            false
+        );
+    }
+}
+
+
+element("heroForm").addEventListener("submit", async event => {
+
+    event.preventDefault();
+
+    const button = element("heroForm").querySelector(
+        'button[type="submit"]'
+    );
+
+    setButtonLoading(button, true, "Save Homepage Image");
+
+    showMessage("heroMessage", "Uploading homepage image...");
+
+    let uploaded = [];
+
+    try {
+
+        const files = getFiles("heroImage");
+
+        if (!files.length) {
+            throw new Error("Please select a photograph first.");
+        }
+
+        uploaded = await uploadWebsiteImages(
+            files.slice(0, 1),
+            "homepage"
+        );
+
+        const newImage = uploaded[0];
+
+        const { error } = await supabase
+            .from("website_settings")
+            .upsert({
+                setting_key: "homepage_hero",
+                setting_value: {
+                    url: newImage.url,
+                    path: newImage.path
+                },
+                updated_at: new Date().toISOString()
+            }, {
+                onConflict: "setting_key"
+            });
+
+        if (error) throw error;
+
+        const oldImage = existingHeroImage;
+
+        existingHeroImage = newImage.url;
+
+        element("heroImage").value = "";
+
+        heroPreview.setExisting([newImage.url]);
+
+        if (oldImage && oldImage !== newImage.url) {
+
+            try {
+                await removeWebsiteImages([oldImage]);
+            } catch (cleanupError) {
+                console.error(cleanupError);
+            }
+        }
+
+        showMessage(
+            "heroMessage",
+            "Homepage image saved successfully!"
+        );
+
+    } catch (error) {
+
+        if (uploaded.length) {
+            await removeWebsiteImages(
+                uploaded.map(item => item.url)
+            );
+        }
+
+        showMessage(
+            "heroMessage",
+            "Homepage image error: " + error.message,
+            false
+        );
+
+        console.error(error);
+
+    } finally {
+
+        button.disabled = false;
+
+        button.textContent = "Save Homepage Image";
+    }
+});
+
+
+// ========================================
+// LOGOUT
+// ========================================
+
+logoutButton.addEventListener("click", async () => {
+
+    await supabase.auth.signOut();
+
+    window.location.href = "admin-login.html";
+});
+
+
+// ========================================
+// DASHBOARD STARTUP
+// ========================================
 
 async function startDashboard() {
 
     const isAdmin = await checkAdmin();
 
-    if (isAdmin) {
-        await loadProperties();
-    }
+    if (!isAdmin) return;
+
+    await Promise.all([
+        loadProperties(),
+        loadProjects(),
+        loadTeam(),
+        loadAdvertisements(),
+        loadHeroImage()
+    ]);
 }
 
 startDashboard();
