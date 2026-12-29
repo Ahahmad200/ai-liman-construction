@@ -6,15 +6,19 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
 
-    <title>Property Admin | A.I Liman</title>
+    <title>Admin Dashboard | A.I Liman</title>
 
     <link rel="stylesheet" href="css/style.css">
 
     <style>
+        body {
+            background: #f3f4f6;
+        }
+
         .admin-container {
-            max-width: 1100px;
-            margin: 40px auto;
-            padding: 20px;
+            max-width: 1150px;
+            margin: 35px auto;
+            padding: 18px;
         }
 
         .admin-header {
@@ -23,11 +27,40 @@
             align-items: center;
             flex-wrap: wrap;
             gap: 15px;
-            margin-bottom: 30px;
+            margin-bottom: 25px;
+        }
+
+        .admin-navigation {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+            margin-bottom: 25px;
+        }
+
+        .admin-tab {
+            background: #374151;
+            color: white;
+            border: none;
+            padding: 12px 17px;
+            border-radius: 5px;
+            cursor: pointer;
+        }
+
+        .admin-tab.active,
+        .admin-tab:hover {
+            background: #d97706;
+        }
+
+        .admin-section {
+            display: none;
+        }
+
+        .admin-section.active {
+            display: block;
         }
 
         .admin-form {
-            background: #fff;
+            background: white;
             padding: 25px;
             border-radius: 10px;
             box-shadow: 0 3px 15px rgba(0,0,0,.1);
@@ -64,15 +97,15 @@
             background: #b45309;
         }
 
-        .admin-property {
-            background: #fff;
+        .admin-list-item {
+            background: white;
             padding: 20px;
             margin-bottom: 15px;
             border-radius: 8px;
             box-shadow: 0 2px 10px rgba(0,0,0,.1);
         }
 
-        .admin-property img {
+        .admin-list-item img {
             width: 120px;
             height: 90px;
             object-fit: contain;
@@ -81,7 +114,7 @@
             margin: 5px;
         }
 
-        #imagePreview {
+        .admin-preview {
             display: flex;
             flex-wrap: wrap;
             gap: 12px;
@@ -105,23 +138,17 @@
         }
 
         .preview-item p {
-            margin: 5px 0;
             overflow-wrap: anywhere;
         }
 
-        #imageCount {
-            font-weight: bold;
-            color: #166534;
-            margin: 8px 0;
-        }
-
-        #adminMessage {
+        .admin-message {
             margin: 15px 0;
             font-weight: bold;
         }
 
-        body {
-            background: #f3f4f6;
+        .section-description {
+            color: #555;
+            margin-bottom: 20px;
         }
 
         @media (max-width: 600px) {
@@ -133,26 +160,81 @@
             .admin-form {
                 padding: 16px;
             }
+
+            .admin-tab {
+                flex: 1 1 45%;
+            }
         }
     </style>
 </head>
 
 <body>
 
-    <div class="admin-container">
+<div class="admin-container">
 
-        <div class="admin-header">
-            <h1>Property Management</h1>
+    <!-- DASHBOARD HEADER -->
 
-            <button
-                class="admin-button"
-                id="logoutButton"
-                type="button">
-                Logout
-            </button>
+    <div class="admin-header">
+        <div>
+            <h1>A.I Liman Admin Dashboard</h1>
+            <p>Manage your company website content.</p>
         </div>
 
-        <h2 id="formHeading">Add New Property</h2>
+        <button
+            class="admin-button"
+            id="logoutButton"
+            type="button">
+            Logout
+        </button>
+    </div>
+
+
+    <!-- DASHBOARD NAVIGATION -->
+
+    <nav class="admin-navigation">
+
+        <button class="admin-tab active"
+            type="button"
+            data-section="propertiesSection">
+            Properties
+        </button>
+
+        <button class="admin-tab"
+            type="button"
+            data-section="projectsSection">
+            Projects
+        </button>
+
+        <button class="admin-tab"
+            type="button"
+            data-section="officialsSection">
+            Officials
+        </button>
+
+        <button class="admin-tab"
+            type="button"
+            data-section="advertisementsSection">
+            Advertisements
+        </button>
+
+        <button class="admin-tab"
+            type="button"
+            data-section="heroSection">
+            Homepage Image
+        </button>
+
+    </nav>
+
+
+    <!-- ================================= -->
+    <!-- 1. PROPERTY MANAGEMENT -->
+    <!-- ================================= -->
+
+    <section id="propertiesSection" class="admin-section active">
+
+        <h2>Property Management</h2>
+
+        <h3 id="formHeading">Add New Property</h3>
 
         <form id="propertyForm" class="admin-form">
 
@@ -181,27 +263,14 @@
             <input type="text" id="location">
 
             <label for="price">Price (₦)</label>
-            <input
-                type="number"
-                id="price"
-                min="0"
-                step="0.01">
+            <input type="number" id="price" min="0" step="0.01">
 
             <label for="description">Description</label>
+            <textarea id="description" rows="5"></textarea>
 
-            <textarea
-                id="description"
-                rows="5">
-            </textarea>
+            <label for="propertyImages">Property Photographs</label>
 
-            <label for="propertyImages">
-                Property Photographs
-            </label>
-
-            <p>
-                Select multiple photographs of this property.
-                You can add more photographs when editing.
-            </p>
+            <p>Select multiple photographs. You can add more when editing.</p>
 
             <input
                 type="file"
@@ -209,15 +278,11 @@
                 accept="image/*"
                 multiple>
 
-            <p id="imageCount">
-                No photographs selected.
-            </p>
+            <p id="imageCount">No photographs selected.</p>
 
-            <div id="imagePreview"></div>
+            <div id="imagePreview" class="admin-preview"></div>
 
-            <button
-                type="submit"
-                class="admin-button">
+            <button type="submit" class="admin-button">
                 Save Property
             </button>
 
@@ -225,11 +290,11 @@
                 type="button"
                 id="cancelEditButton"
                 class="admin-button"
-                style="display:none; background:#555;">
+                style="display:none;background:#555;">
                 Cancel Editing
             </button>
 
-            <p id="adminMessage"></p>
+            <p id="adminMessage" class="admin-message"></p>
 
         </form>
 
@@ -239,9 +304,315 @@
             Loading properties...
         </div>
 
-    </div>
+    </section>
 
-    <script type="module" src="js/property-admin.js"></script>
+
+    <!-- ================================= -->
+    <!-- 2. PROJECT MANAGEMENT -->
+    <!-- ================================= -->
+
+    <section id="projectsSection" class="admin-section">
+
+        <h2>Project Management</h2>
+
+        <p class="section-description">
+            Add and manage your company's construction and development projects.
+        </p>
+
+        <form id="projectForm" class="admin-form">
+
+            <input type="hidden" id="projectId">
+
+            <label for="projectTitle">Project Title</label>
+            <input type="text" id="projectTitle" required>
+
+            <label for="projectCategory">Project Category</label>
+
+            <select id="projectCategory" required>
+                <option value="">Select category</option>
+                <option value="Construction">Construction</option>
+                <option value="Civil Engineering">Civil Engineering</option>
+                <option value="Property Development">Property Development</option>
+                <option value="Renovation">Renovation</option>
+                <option value="Other">Other</option>
+            </select>
+
+            <label for="projectLocation">Project Location</label>
+            <input type="text" id="projectLocation">
+
+            <label for="projectStatus">Project Status</label>
+
+            <select id="projectStatus">
+                <option value="">Select status</option>
+                <option value="Completed">Completed</option>
+                <option value="Ongoing">Ongoing</option>
+                <option value="Upcoming">Upcoming</option>
+            </select>
+
+            <label for="projectDescription">Project Description</label>
+            <textarea id="projectDescription" rows="5"></textarea>
+
+            <label for="projectImages">Project Photographs</label>
+
+            <input
+                type="file"
+                id="projectImages"
+                accept="image/*"
+                multiple>
+
+            <div id="projectImagePreview" class="admin-preview"></div>
+
+            <label for="projectOrder">Display Order</label>
+            <input type="number" id="projectOrder" value="0">
+
+            <label>
+                <input type="checkbox" id="projectPublished" checked>
+                Publish project on website
+            </label>
+
+            <button type="submit" class="admin-button">
+                Save Project
+            </button>
+
+            <button type="button"
+                id="cancelProjectEdit"
+                class="admin-button"
+                style="display:none;background:#555;">
+                Cancel Editing
+            </button>
+
+            <p id="projectMessage" class="admin-message"></p>
+
+        </form>
+
+        <h3>Existing Projects</h3>
+
+        <div id="projectList">
+            Projects will appear here.
+        </div>
+
+    </section>
+
+
+    <!-- ================================= -->
+    <!-- 3. OFFICIALS MANAGEMENT -->
+    <!-- ================================= -->
+
+    <section id="officialsSection" class="admin-section">
+
+        <h2>Officials Management</h2>
+
+        <p class="section-description">
+            Manage company officials, their photographs and biographies.
+        </p>
+
+        <form id="teamForm" class="admin-form">
+
+            <input type="hidden" id="teamMemberId">
+
+            <label for="teamName">Official's Full Name</label>
+            <input type="text" id="teamName" required>
+
+            <label for="teamPosition">Official's Position</label>
+            <input type="text" id="teamPosition" required>
+
+            <label for="teamBiography">Biography</label>
+            <textarea id="teamBiography" rows="6"></textarea>
+
+            <label for="teamPhoto">Official's Photograph</label>
+
+            <input
+                type="file"
+                id="teamPhoto"
+                accept="image/*">
+
+            <div id="teamPhotoPreview" class="admin-preview"></div>
+
+            <label for="teamOrder">Display Order</label>
+            <input type="number" id="teamOrder" value="0">
+
+            <label>
+                <input type="checkbox" id="teamPublished" checked>
+                Publish official on website
+            </label>
+
+            <button type="submit" class="admin-button">
+                Save Official
+            </button>
+
+            <button
+                type="button"
+                id="cancelTeamEdit"
+                class="admin-button"
+                style="display:none;background:#555;">
+                Cancel Editing
+            </button>
+
+            <p id="teamMessage" class="admin-message"></p>
+
+        </form>
+
+        <h3>Existing Officials</h3>
+
+        <div id="teamList">
+            Officials will appear here.
+        </div>
+
+    </section>
+
+
+    <!-- ================================= -->
+    <!-- 4. ADVERTISEMENT MANAGEMENT -->
+    <!-- ================================= -->
+
+    <section id="advertisementsSection" class="admin-section">
+
+        <h2>Advertisement Management</h2>
+
+        <p class="section-description">
+            Manage advertisements displayed on your homepage.
+            Each advertisement can have multiple photographs.
+        </p>
+
+        <form id="advertisementForm" class="admin-form">
+
+            <input type="hidden" id="advertisementId">
+
+            <label for="advertisementTitle">Advertisement Title</label>
+            <input type="text" id="advertisementTitle" required>
+
+            <label for="advertisementCategory">Category</label>
+
+            <select id="advertisementCategory" required>
+                <option value="">Select category</option>
+                <option value="CONSTRUCTION">Construction</option>
+                <option value="PROPERTY">Property</option>
+                <option value="OPPORTUNITY">Opportunity</option>
+                <option value="OTHER">Other</option>
+            </select>
+
+            <label for="advertisementDescription">Description</label>
+            <textarea id="advertisementDescription" rows="4"></textarea>
+
+            <label for="advertisementLink">Destination Link</label>
+            <input
+                type="text"
+                id="advertisementLink"
+                placeholder="Example: projects.html">
+
+            <label for="advertisementImages">Advertisement Photographs</label>
+
+            <input
+                type="file"
+                id="advertisementImages"
+                accept="image/*"
+                multiple>
+
+            <div id="advertisementImagePreview" class="admin-preview"></div>
+
+            <label for="advertisementOrder">Display Order</label>
+            <input type="number" id="advertisementOrder" value="0">
+
+            <label>
+                <input type="checkbox" id="advertisementPublished" checked>
+                Publish advertisement on website
+            </label>
+
+            <button type="submit" class="admin-button">
+                Save Advertisement
+            </button>
+
+            <button
+                type="button"
+                id="cancelAdvertisementEdit"
+                class="admin-button"
+                style="display:none;background:#555;">
+                Cancel Editing
+            </button>
+
+            <p id="advertisementMessage" class="admin-message"></p>
+
+        </form>
+
+        <h3>Existing Advertisements</h3>
+
+        <div id="advertisementList">
+            Advertisements will appear here.
+        </div>
+
+    </section>
+
+
+    <!-- ================================= -->
+    <!-- 5. HOMEPAGE IMAGE MANAGEMENT -->
+    <!-- ================================= -->
+
+    <section id="heroSection" class="admin-section">
+
+        <h2>Homepage Hero Image</h2>
+
+        <p class="section-description">
+            Upload or replace the main background photograph displayed
+            in the homepage hero section.
+        </p>
+
+        <form id="heroForm" class="admin-form">
+
+            <label for="heroImage">Select Homepage Photograph</label>
+
+            <input
+                type="file"
+                id="heroImage"
+                accept="image/*">
+
+            <div id="heroImagePreview" class="admin-preview"></div>
+
+            <button type="submit" class="admin-button">
+                Save Homepage Image
+            </button>
+
+            <p id="heroMessage" class="admin-message"></p>
+
+        </form>
+
+    </section>
+
+</div>
+
+
+<!-- EXISTING PROPERTY ADMIN SCRIPT -->
+
+<script type="module" src="js/property-admin.js"></script>
+
+
+<!-- DASHBOARD TAB NAVIGATION -->
+
+<script>
+    const adminTabs = document.querySelectorAll(".admin-tab");
+    const adminSections = document.querySelectorAll(".admin-section");
+
+    adminTabs.forEach(tab => {
+
+        tab.addEventListener("click", () => {
+
+            const target = tab.dataset.section;
+
+            adminTabs.forEach(item => {
+                item.classList.remove("active");
+            });
+
+            adminSections.forEach(section => {
+                section.classList.remove("active");
+            });
+
+            tab.classList.add("active");
+
+            document.getElementById(target).classList.add("active");
+
+        });
+
+    });
+</script>
 
 </body>
 </html>
