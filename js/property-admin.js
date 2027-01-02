@@ -1,4 +1,3 @@
-
 import { createClient } from
     "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm";
 
@@ -60,6 +59,151 @@ function getExtension(file) {
     return /^[a-z0-9]{1,8}$/.test(extension)
         ? extension
         : "jpg";
+}
+
+
+// ========================================
+// YOUTUBE VIDEO HELPERS
+// ========================================
+
+// Extract a valid YouTube video ID from a URL.
+
+function getYouTubeVideoId(value) {
+
+    try {
+
+        const url = new URL(value.trim());
+
+        const hostname = url.hostname
+            .toLowerCase()
+            .replace(/^www\./, "");
+
+        let videoId = null;
+
+        // Shortened YouTube links:
+        // https://youtu.be/VIDEO_ID
+
+        if (hostname === "youtu.be") {
+
+            videoId = url.pathname
+                .split("/")
+                .filter(Boolean)[0];
+
+        }
+
+        // Standard YouTube links.
+
+        else if (
+            hostname === "youtube.com" ||
+            hostname === "m.youtube.com" ||
+            hostname === "music.youtube.com" ||
+            hostname === "youtube-nocookie.com"
+        ) {
+
+            const path = url.pathname.replace(/\/+$/, "");
+
+            const segments = path
+                .split("/")
+                .filter(Boolean);
+
+            // https://www.youtube.com/watch?v=VIDEO_ID
+
+            if (path === "/watch") {
+
+                videoId = url.searchParams.get("v");
+
+            }
+
+            // YouTube Shorts:
+            // https://www.youtube.com/shorts/VIDEO_ID
+
+            else if (
+                segments[0] === "shorts" ||
+                segments[0] === "embed" ||
+                segments[0] === "live"
+            ) {
+
+                videoId = segments[1];
+
+            }
+        }
+
+        // YouTube video IDs contain exactly 11 valid characters.
+
+        if (
+            !videoId ||
+            !/^[A-Za-z0-9_-]{11}$/.test(videoId)
+        ) {
+            return null;
+        }
+
+        return videoId;
+
+    } catch {
+
+        return null;
+    }
+}
+
+
+// Read multiple YouTube links from a textarea.
+// Each video must be on a separate line.
+
+function getYouTubeUrls(textareaId) {
+
+    const textarea = element(textareaId);
+
+    if (!textarea) return [];
+
+    const lines = textarea.value.split(/\r?\n/);
+
+    const urls = [];
+    const seenIds = new Set();
+
+    lines.forEach((line, index) => {
+
+        const value = line.trim();
+
+        if (!value) return;
+
+        const videoId = getYouTubeVideoId(value);
+
+        if (!videoId) {
+
+            throw new Error(
+                "Invalid YouTube link on line " +
+                (index + 1) +
+                ". Please enter a valid YouTube video, Shorts, or youtu.be link."
+            );
+        }
+
+        // Avoid saving the same video more than once.
+
+        if (!seenIds.has(videoId)) {
+
+            urls.push(
+                "https://www.youtube.com/watch?v=" + videoId
+            );
+
+            seenIds.add(videoId);
+        }
+    });
+
+    return urls;
+}
+
+
+// Restore saved YouTube links when editing a record.
+
+function setYouTubeUrls(textareaId, urls) {
+
+    const textarea = element(textareaId);
+
+    if (!textarea) return;
+
+    textarea.value = Array.isArray(urls)
+        ? urls.join("\n")
+        : "";
 }
 
 
@@ -480,7 +624,22 @@ async function loadProperties() {
             photoCount.textContent =
                 images.length + " photograph(s) uploaded.";
 
-            item.append(photoCount, photoContainer);
+            // Display the number of attached YouTube videos.
+
+            const videos = Array.isArray(property.youtube_urls)
+                ? property.youtube_urls
+                : [];
+
+            const videoCount = document.createElement("p");
+
+            videoCount.textContent =
+                videos.length + " YouTube video(s) attached.";
+
+            item.append(
+                photoCount,
+                photoContainer,
+                videoCount
+            );
 
             const editButton = document.createElement("button");
 
@@ -537,6 +696,13 @@ function editProperty(property) {
     setValue("price", property.price);
     setValue("description", property.description);
 
+    // Restore previously saved YouTube links.
+
+    setYouTubeUrls(
+        "propertyYoutubeUrls",
+        property.youtube_urls
+    );
+
     propertyImages.value = "";
 
     formHeading.textContent = "Edit Property";
@@ -549,7 +715,7 @@ function editProperty(property) {
 
     adminMessage.textContent =
         "Editing: " + property.title +
-        ". Existing photographs will be preserved.";
+        ". Existing photographs and videos will be preserved.";
 
     renderPropertyImagePreview();
 
@@ -599,7 +765,7 @@ async function deleteProperty(property) {
 
     if (!confirm(
         "Permanently delete '" + property.title +
-        "' and its photographs?"
+        "', its photographs and its YouTube video links?"
     )) return;
 
     adminMessage.textContent = "Deleting property...";
@@ -672,6 +838,12 @@ propertyForm.addEventListener("submit", async event => {
 
     try {
 
+        // Validate and collect YouTube links first.
+
+        const youtubeUrls = getYouTubeUrls(
+            "propertyYoutubeUrls"
+        );
+
         const imageUrls = [...existingPropertyImages];
 
         for (const file of getFiles("propertyImages")) {
@@ -699,15 +871,23 @@ propertyForm.addEventListener("submit", async event => {
         }
 
         const propertyData = {
+
             title: getValue("title"),
             property_type: element("propertyType").value,
             status: element("status").value,
             location: getValue("location"),
+
             price: element("price").value
                 ? Number(element("price").value)
                 : null,
+
             description: getValue("description"),
-            images: imageUrls
+
+            images: imageUrls,
+
+            // Save all YouTube links in Supabase.
+
+            youtube_urls: youtubeUrls
         };
 
         let error;
@@ -767,7 +947,14 @@ propertyForm.addEventListener("submit", async event => {
 // GENERIC CONTENT LIST
 // ========================================
 
-function makeContentCard(record, fields, images, edit, remove) {
+function makeContentCard(
+    record,
+    fields,
+    images,
+    edit,
+    remove,
+    videos = null
+) {
 
     const card = document.createElement("div");
     card.className = "admin-list-item";
@@ -801,6 +988,18 @@ function makeContentCard(record, fields, images, edit, remove) {
 
     card.appendChild(imageContainer);
 
+    // Show the number of YouTube videos when this content supports videos.
+
+    if (Array.isArray(videos)) {
+
+        const videoCount = document.createElement("p");
+
+        videoCount.textContent =
+            videos.length + " YouTube video(s) attached.";
+
+        card.appendChild(videoCount);
+    }
+
     const editButton = document.createElement("button");
 
     editButton.type = "button";
@@ -828,7 +1027,15 @@ function makeContentCard(record, fields, images, edit, remove) {
 // GENERIC LOAD CONTENT
 // ========================================
 
-async function loadContent(table, listId, fields, imageField, edit, remove) {
+async function loadContent(
+    table,
+    listId,
+    fields,
+    imageField,
+    edit,
+    remove,
+    videoField = null
+) {
 
     const list = element(listId);
 
@@ -860,12 +1067,21 @@ async function loadContent(table, listId, fields, imageField, edit, remove) {
                     ? [record[imageField]]
                     : [];
 
+            const videos = videoField
+                ? (
+                    Array.isArray(record[videoField])
+                        ? record[videoField]
+                        : []
+                )
+                : null;
+
             const card = makeContentCard(
                 record,
                 fields,
                 images,
                 () => edit(record),
-                () => remove(record)
+                () => remove(record),
+                videos
             );
 
             list.appendChild(card);
@@ -1363,7 +1579,8 @@ async function loadAdvertisements() {
         },
         "images",
         editAdvertisement,
-        deleteAdvertisement
+        deleteAdvertisement,
+        "youtube_urls"
     );
 }
 
@@ -1378,6 +1595,13 @@ function editAdvertisement(ad) {
     setValue("advertisementDescription", ad.description);
     setValue("advertisementLink", ad.link_url);
     setValue("advertisementOrder", ad.display_order);
+
+    // Restore previously saved YouTube links.
+
+    setYouTubeUrls(
+        "advertisementYoutubeUrls",
+        ad.youtube_urls
+    );
 
     element("advertisementPublished").checked =
         ad.is_published;
@@ -1452,6 +1676,12 @@ element("advertisementForm").addEventListener(
 
         try {
 
+            // Validate and collect YouTube links first.
+
+            const youtubeUrls = getYouTubeUrls(
+                "advertisementYoutubeUrls"
+            );
+
             const images = advertisementPreview.getExisting();
 
             uploaded = await uploadWebsiteImages(
@@ -1467,10 +1697,17 @@ element("advertisementForm").addEventListener(
                 category: element("advertisementCategory").value,
                 description: getValue("advertisementDescription"),
                 link_url: getValue("advertisementLink"),
+
                 images: images,
+
+                // Save all YouTube links in Supabase.
+
+                youtube_urls: youtubeUrls,
+
                 display_order: Number(
                     element("advertisementOrder").value || 0
                 ),
+
                 is_published: getChecked("advertisementPublished")
             };
 
@@ -1536,7 +1773,7 @@ async function deleteAdvertisement(ad) {
 
     if (!confirm(
         "Delete advertisement '" + ad.title +
-        "' and its photographs?"
+        "', its photographs and its YouTube video links?"
     )) return;
 
     try {
