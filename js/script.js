@@ -1,336 +1,359 @@
-/* ==========================================
-   PROJECT IMAGE LIGHTBOX
-========================================== */
 
-function openLightbox(imageSrc) {
+import { createClient } from
+    "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm";
 
-    const lightbox = document.getElementById("imageLightbox");
-    const lightboxImage = document.getElementById("lightboxImage");
+const SUPABASE_URL =
+    "https://ospcafhxywbwhjgvnoxq.supabase.co";
 
-    lightboxImage.src = imageSrc;
+const SUPABASE_ANON_KEY =
+    "sb_publishable_7wjYcysMxhqjMOQu_gptKw_VqEXJY_U";
 
-    lightbox.classList.add("show");
-}
+const supabase = createClient(
+    SUPABASE_URL,
+    SUPABASE_ANON_KEY
+);
 
+const propertyGrid = document.getElementById("propertyGrid");
 
-function closeLightbox() {
-
-    const lightbox = document.getElementById("imageLightbox");
-
-    lightbox.classList.remove("show");
-}
-
-
-/* Close image viewer when background is tapped */
-
-document.addEventListener("click", function(event) {
-
-    const lightbox = document.getElementById("imageLightbox");
-
-    if (event.target === lightbox) {
-        closeLightbox();
-    }
-
-});
-/* ==========================================
-   PROPERTY IMAGE LIGHTBOX
-========================================== */
-
-function openPropertyLightbox(imageSrc) {
-
-    const lightbox = document.getElementById("propertyLightbox");
-
-    const lightboxImage =
-        document.getElementById("propertyLightboxImage");
-
-    lightboxImage.src = imageSrc;
-
-    lightbox.classList.add("show");
-}
-
-
-function closePropertyLightbox() {
-
-    const lightbox =
-        document.getElementById("propertyLightbox");
-
-    lightbox.classList.remove("show");
-}
-
-
-/* Close property image viewer
-   when the dark background is tapped */
-
-document.addEventListener("click", function(event) {
-
-    const lightbox =
-        document.getElementById("propertyLightbox");
-
-    if (event.target === lightbox) {
-
-        closePropertyLightbox();
-
-    }
-
-});
-function openTeamImage(imageSrc) {
-    const viewer = document.getElementById("teamImageViewer");
-    const viewerImage = document.getElementById("teamViewerImage");
-
-    viewerImage.src = imageSrc;
-    viewer.classList.add("show");
-}
-
-function closeTeamImage() {
-    const viewer = document.getElementById("teamImageViewer");
-
-    viewer.classList.remove("show");
-}
-
-document.addEventListener("click", function(event) {
-
-    const viewer = document.getElementById("teamImageViewer");
-
-    if (event.target === viewer) {
-        closeTeamImage();
-    }
-
-});
-/* ==========================================
-   TEAM BIOGRAPHY POPUP
-   ========================================== */
-
-function openBiography(officialId) {
-
-    const popup = document.getElementById("biographyPopup");
-    const name = document.getElementById("biographyName");
-    const position = document.getElementById("biographyPosition");
-    const text = document.getElementById("biographyText");
-    const image = document.getElementById("biographyImage");
-
-
-    if (officialId === "official1") {
-
-        name.textContent = "Official Name";
-        position.textContent = "Position";
-
-        text.textContent =
-            "Biography information will appear here.";
-
-        image.src = "images/hero.jpg";
-    }
-
-
-    if (officialId === "official2") {
-
-        name.textContent = "Official Name";
-        position.textContent = "Position";
-
-        text.textContent =
-            "Biography information will appear here.";
-
-        image.src = "images/hero.jpg";
-    }
-
-
-    if (officialId === "official3") {
-
-        name.textContent = "Official Name";
-        position.textContent = "Position";
-
-        text.textContent =
-            "Biography information will appear here.";
-
-        image.src = "images/hero.jpg";
-    }
-
-
-    if (officialId === "official4") {
-
-        name.textContent = "Official Name";
-        position.textContent = "Position";
-
-        text.textContent =
-            "Biography information will appear here.";
-
-        image.src = "images/hero.jpg";
-    }
-
-
-    popup.classList.add("show");
-}
-
-
-function closeBiography() {
-
-    const popup = document.getElementById("biographyPopup");
-
-    popup.classList.remove("show");
-}
-
-
-/* Close biography popup when clicking outside the box */
-
-document.addEventListener("click", function(event) {
-
-    const popup = document.getElementById("biographyPopup");
-
-    if (event.target === popup) {
-
-        closeBiography();
-
-    }
-
-});
-/* ==========================================
-   ADVERTISEMENT IMAGE VIEWER
-========================================== */
-
-function openAdvertisementImage(imageSrc) {
-
-    const viewer = document.getElementById("advertisementImageViewer");
-    const viewerImage = document.getElementById("advertisementViewerImage");
-
-    viewerImage.src = imageSrc;
-
-    viewer.classList.add("show");
-}
-
-
-function closeAdvertisementImage() {
-
-    const viewer = document.getElementById("advertisementImageViewer");
-
-    viewer.classList.remove("show");
-}
-
-
-/* Close when clicking outside the image */
-
-document.addEventListener("click", function(event) {
-
-    const viewer = document.getElementById("advertisementImageViewer");
-
-    if (event.target === viewer) {
-
-        closeAdvertisementImage();
-
-    }
-
-});
 // ==========================================
-// PROPERTY DETAILS POPUP
+// FORMAT PROPERTY PRICE
 // ==========================================
 
-function openPropertyDetails(
-    title,
-    status,
-    location,
-    price,
-    description,
-    image
-) {
-
-    const modal = document.getElementById("propertyDetailsModal");
-
-    const titleElement = document.getElementById("propertyDetailsTitle");
-    const statusElement = document.getElementById("propertyDetailsStatus");
-    const locationElement = document.getElementById("propertyDetailsLocation");
-    const priceElement = document.getElementById("propertyDetailsPrice");
-    const descriptionElement = document.getElementById("propertyDetailsDescription");
-    const imageElement = document.getElementById("propertyDetailsImage");
-    const whatsappButton = document.getElementById("propertyWhatsAppButton");
-
-    titleElement.textContent = title;
-    statusElement.textContent = status;
-    locationElement.textContent = "📍 " + location;
-    priceElement.textContent = "💰 " + price;
-    descriptionElement.textContent = description;
-
-    loadPropertyGallery(Array.isArray(image) ? image : [image]);
-
-    // WhatsApp message
-    const message =
-        "Assalamu Alaikum. I am interested in the " +
-        title +
-        " listed on the A.I Liman Construction website. " +
-        "Please provide more information.";
-
-    whatsappButton.href =
-        "https://wa.me/2347033338724?text=" +
-        encodeURIComponent(message);
-
-    modal.classList.add("show");
-}
-
-
-// CLOSE PROPERTY DETAILS
-
-function closePropertyDetails() {
-
-    const modal = document.getElementById("propertyDetailsModal");
-
-    modal.classList.remove("show");
-}
-
-
-// CLOSE WHEN CLICKING OUTSIDE THE BOX
-
-document.addEventListener("click", function(event) {
-
-    const modal = document.getElementById("propertyDetailsModal");
-
-    if (event.target === modal) {
-
-        closePropertyDetails();
-
+function formatPrice(price) {
+    if (price === null || price === undefined || price === "") {
+        return "Contact us for price";
     }
 
-});
+    return "₦" + Number(price).toLocaleString("en-NG");
+}
+
 // ==========================================
-// PROPERTY PHOTO GALLERY
+// EXTRACT VALID YOUTUBE VIDEO ID
 // ==========================================
 
-function loadPropertyGallery(images) {
+function getYouTubeVideoId(value) {
+    try {
+        const url = new URL(value);
 
-    const mainImage = document.getElementById("propertyDetailsImage");
-    const thumbnails = document.getElementById("propertyThumbnails");
+        const hostname = url.hostname.toLowerCase()
+            .replace(/^www\./, "")
+            .replace(/^m\./, "");
 
-    // Clear previous thumbnails
-    thumbnails.innerHTML = "";
+        let videoId = "";
 
-    // Display the first image
-    mainImage.src = images[0];
+        if (hostname === "youtu.be") {
+            videoId = url.pathname.split("/")[1];
 
-    // Create a thumbnail for each image
-    images.forEach(function(image, index) {
+        } else if (
+            hostname === "youtube.com" ||
+            hostname === "youtube-nocookie.com"
+        ) {
+            if (url.pathname === "/watch") {
+                videoId = url.searchParams.get("v");
 
-        const thumbnail = document.createElement("img");
+            } else {
+                const parts = url.pathname.split("/").filter(Boolean);
 
-        thumbnail.src = image;
-        thumbnail.alt = "Property photo " + (index + 1);
-        thumbnail.className = "property-thumbnail";
-
-        // Highlight the first thumbnail
-        if (index === 0) {
-            thumbnail.classList.add("active");
+                if (
+                    ["embed", "shorts", "live"].includes(parts[0])
+                ) {
+                    videoId = parts[1];
+                }
+            }
         }
 
-        // Change the main image when tapped
-        thumbnail.onclick = function() {
+        return /^[a-zA-Z0-9_-]{11}$/.test(videoId || "")
+            ? videoId
+            : null;
 
-            mainImage.src = image;
+    } catch (error) {
+        return null;
+    }
+}
 
-            document.querySelectorAll(".property-thumbnail")
-                .forEach(function(item) {
-                    item.classList.remove("active");
-                });
+// ==========================================
+// CREATE PROPERTY VIDEO SECTION
+// ==========================================
 
-            thumbnail.classList.add("active");
-        };
+function createPropertyVideos(videoUrls) {
 
-        thumbnails.appendChild(thumbnail);
+    if (!Array.isArray(videoUrls) || videoUrls.length === 0) {
+        return null;
+    }
+
+    const validVideos = videoUrls
+        .map(getYouTubeVideoId)
+        .filter(Boolean);
+
+    const uniqueVideos = [...new Set(validVideos)];
+
+    if (uniqueVideos.length === 0) {
+        return null;
+    }
+
+    const section = document.createElement("div");
+    section.className = "property-videos";
+
+    const heading = document.createElement("h4");
+    heading.textContent = "Property Videos";
+
+    section.appendChild(heading);
+
+    uniqueVideos.forEach((videoId, index) => {
+
+        const wrapper = document.createElement("div");
+        wrapper.className = "property-video-wrapper";
+
+        const iframe = document.createElement("iframe");
+
+        iframe.src =
+            "https://www.youtube.com/embed/" + videoId;
+
+        iframe.title =
+            "Property video " + (index + 1);
+
+        iframe.loading = "lazy";
+
+        iframe.allow =
+            "accelerometer; autoplay; clipboard-write; " +
+            "encrypted-media; gyroscope; picture-in-picture; web-share";
+
+        iframe.referrerPolicy =
+            "strict-origin-when-cross-origin";
+
+        iframe.allowFullscreen = true;
+
+        wrapper.appendChild(iframe);
+        section.appendChild(wrapper);
+    });
+
+    return section;
+}
+
+// ==========================================
+// CREATE PROPERTY CARD
+// ==========================================
+
+function createPropertyCard(property) {
+
+    const images = Array.isArray(property.images)
+        ? property.images
+        : [];
+
+    const imageUrl = images.length > 0
+        ? images[0]
+        : "";
+
+    const card = document.createElement("article");
+    card.className = "property-card";
+
+    // PROPERTY IMAGE
+
+    const imageContainer = document.createElement("div");
+    imageContainer.className = "property-card-image";
+
+    if (imageUrl) {
+
+        const image = document.createElement("img");
+
+        image.src = imageUrl;
+        image.alt = property.title || "Property";
+        image.loading = "lazy";
+
+        image.addEventListener("click", () => {
+
+            if (typeof window.openPropertyLightbox === "function") {
+                window.openPropertyLightbox(imageUrl);
+            }
+
+        });
+
+        imageContainer.appendChild(image);
+
+    } else {
+
+        const noImage = document.createElement("div");
+
+        noImage.className = "property-no-image";
+        noImage.textContent = "No property image available";
+
+        imageContainer.appendChild(noImage);
+    }
+
+    // PROPERTY STATUS
+
+    const status = document.createElement("span");
+
+    status.className = "property-status";
+    status.textContent = property.status || "Available";
+
+    imageContainer.appendChild(status);
+
+    // PROPERTY DETAILS
+
+    const details = document.createElement("div");
+
+    details.className = "property-card-content";
+
+    const title = document.createElement("h3");
+
+    title.textContent =
+        property.title || "Untitled Property";
+
+    const type = document.createElement("p");
+
+    type.textContent =
+        "Type: " + (property.property_type || "Not specified");
+
+    const location = document.createElement("p");
+
+    location.textContent =
+        "Location: " + (property.location || "Not specified");
+
+    const price = document.createElement("h4");
+
+    price.textContent = formatPrice(property.price);
+
+    const description = document.createElement("p");
+
+    description.textContent = property.description || "";
+
+    // PROPERTY VIDEOS
+
+    const videoSection = createPropertyVideos(
+        property.youtube_urls
+    );
+
+    // BUTTONS
+
+    const buttonContainer = document.createElement("div");
+
+    buttonContainer.className = "property-card-buttons";
+
+    const enquireButton = document.createElement("a");
+
+    enquireButton.className = "btn";
+
+    enquireButton.href =
+        "https://wa.me/2347033338724?text=" +
+        encodeURIComponent(
+            "Assalamu Alaikum. I am interested in " +
+            (property.title || "your property") +
+            " listed on your website. Please provide more information."
+        );
+
+    enquireButton.textContent = "Enquire Now";
+    enquireButton.target = "_blank";
+    enquireButton.rel = "noopener";
+
+    const detailsButton = document.createElement("button");
+
+    detailsButton.className = "btn";
+    detailsButton.type = "button";
+    detailsButton.textContent = "View Details";
+
+    detailsButton.addEventListener("click", () => {
+
+        if (typeof window.openPropertyDetails === "function") {
+
+            window.openPropertyDetails(
+                property.title || "Property",
+                property.status || "Available",
+                property.location || "Not specified",
+                formatPrice(property.price),
+                property.description ||
+                    "Contact us for more information.",
+                images
+            );
+
+        }
 
     });
 
+    buttonContainer.appendChild(enquireButton);
+    buttonContainer.appendChild(detailsButton);
+
+    // ASSEMBLE PROPERTY CARD
+
+    details.appendChild(title);
+    details.appendChild(type);
+    details.appendChild(location);
+    details.appendChild(price);
+    details.appendChild(description);
+
+    if (videoSection) {
+        details.appendChild(videoSection);
+    }
+
+    details.appendChild(buttonContainer);
+
+    card.appendChild(imageContainer);
+    card.appendChild(details);
+
+    return card;
 }
+
+// ==========================================
+// LOAD PUBLIC PROPERTIES
+// ==========================================
+
+async function loadPublicProperties() {
+
+    if (!propertyGrid) {
+        console.error("Property grid element not found.");
+        return;
+    }
+
+    propertyGrid.innerHTML = "";
+
+    const loading = document.createElement("p");
+
+    loading.textContent = "Loading available properties...";
+
+    propertyGrid.appendChild(loading);
+
+    const { data, error } = await supabase
+        .from("properties")
+        .select("*")
+        .order("created_at", { ascending: false });
+
+    propertyGrid.innerHTML = "";
+
+    if (error) {
+
+        console.error("Property loading error:", error);
+
+        const message = document.createElement("p");
+
+        message.textContent =
+            "Unable to load properties at the moment. Please try again later.";
+
+        propertyGrid.appendChild(message);
+
+        return;
+    }
+
+    if (!data || data.length === 0) {
+
+        const message = document.createElement("p");
+
+        message.textContent =
+            "There are currently no properties available.";
+
+        propertyGrid.appendChild(message);
+
+        return;
+    }
+
+    data.forEach(property => {
+
+        propertyGrid.appendChild(
+            createPropertyCard(property)
+        );
+
+    });
+}
+
+// START PROPERTY LOADING
+
+loadPublicProperties();
