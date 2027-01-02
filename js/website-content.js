@@ -13,396 +13,347 @@ const supabase = createClient(
     SUPABASE_ANON_KEY
 );
 
+const propertyGrid = document.getElementById("propertyGrid");
 
 // ==========================================
-// GENERAL HELPERS
+// FORMAT PROPERTY PRICE
 // ==========================================
 
-function createElement(tag, className, text) {
-    const element = document.createElement(tag);
-
-    if (className) element.className = className;
-    if (text !== undefined) element.textContent = text;
-
-    return element;
-}
-
-
-// ==========================================
-// HOMEPAGE HERO IMAGE
-// ==========================================
-
-async function loadHeroImage() {
-    const { data, error } = await supabase
-        .from("website_settings")
-        .select("setting_value")
-        .eq("setting_key", "homepage_hero")
-        .maybeSingle();
-
-    if (error) {
-        console.error("Hero image error:", error);
-        return;
+function formatPrice(price) {
+    if (price === null || price === undefined || price === "") {
+        return "Contact us for price";
     }
 
-    const imageUrl = data?.setting_value?.url;
+    return "₦" + Number(price).toLocaleString("en-NG");
+}
+
+// ==========================================
+// EXTRACT VALID YOUTUBE VIDEO ID
+// ==========================================
+
+function getYouTubeVideoId(value) {
+    try {
+        const url = new URL(value);
+
+        const hostname = url.hostname.toLowerCase()
+            .replace(/^www\./, "")
+            .replace(/^m\./, "");
+
+        let videoId = "";
+
+        if (hostname === "youtu.be") {
+            videoId = url.pathname.split("/")[1];
+
+        } else if (
+            hostname === "youtube.com" ||
+            hostname === "youtube-nocookie.com"
+        ) {
+            if (url.pathname === "/watch") {
+                videoId = url.searchParams.get("v");
+
+            } else {
+                const parts = url.pathname.split("/").filter(Boolean);
+
+                if (
+                    ["embed", "shorts", "live"].includes(parts[0])
+                ) {
+                    videoId = parts[1];
+                }
+            }
+        }
+
+        return /^[a-zA-Z0-9_-]{11}$/.test(videoId || "")
+            ? videoId
+            : null;
+
+    } catch (error) {
+        return null;
+    }
+}
+
+// ==========================================
+// CREATE PROPERTY VIDEO SECTION
+// ==========================================
+
+function createPropertyVideos(videoUrls) {
+
+    if (!Array.isArray(videoUrls) || videoUrls.length === 0) {
+        return null;
+    }
+
+    const validVideos = videoUrls
+        .map(getYouTubeVideoId)
+        .filter(Boolean);
+
+    const uniqueVideos = [...new Set(validVideos)];
+
+    if (uniqueVideos.length === 0) {
+        return null;
+    }
+
+    const section = document.createElement("div");
+    section.className = "property-videos";
+
+    const heading = document.createElement("h4");
+    heading.textContent = "Property Videos";
+
+    section.appendChild(heading);
+
+    uniqueVideos.forEach((videoId, index) => {
+
+        const wrapper = document.createElement("div");
+        wrapper.className = "property-video-wrapper";
+
+        const iframe = document.createElement("iframe");
+
+        iframe.src =
+            "https://www.youtube.com/embed/" + videoId;
+
+        iframe.title =
+            "Property video " + (index + 1);
+
+        iframe.loading = "lazy";
+
+        iframe.allow =
+            "accelerometer; autoplay; clipboard-write; " +
+            "encrypted-media; gyroscope; picture-in-picture; web-share";
+
+        iframe.referrerPolicy =
+            "strict-origin-when-cross-origin";
+
+        iframe.allowFullscreen = true;
+
+        wrapper.appendChild(iframe);
+        section.appendChild(wrapper);
+    });
+
+    return section;
+}
+
+// ==========================================
+// CREATE PROPERTY CARD
+// ==========================================
+
+function createPropertyCard(property) {
+
+    const images = Array.isArray(property.images)
+        ? property.images
+        : [];
+
+    const imageUrl = images.length > 0
+        ? images[0]
+        : "";
+
+    const card = document.createElement("article");
+    card.className = "property-card";
+
+    // PROPERTY IMAGE
+
+    const imageContainer = document.createElement("div");
+    imageContainer.className = "property-card-image";
 
     if (imageUrl) {
-        const hero = document.querySelector(".hero");
 
-        if (hero) {
-            hero.style.backgroundImage =
-                `linear-gradient(rgba(0,0,0,0.45), rgba(0,0,0,0.45)), url("${imageUrl}")`;
-        }
-    }
-}
+        const image = document.createElement("img");
 
-
-// ==========================================
-// COMPANY OFFICIALS
-// ==========================================
-
-async function loadCompanyOfficials() {
-    const teamGrid = document.getElementById("teamGrid");
-
-    if (!teamGrid) return;
-
-    const { data, error } = await supabase
-        .from("website_team_members")
-        .select("*")
-        .eq("is_published", true)
-        .order("display_order", { ascending: true });
-
-    if (error) {
-        console.error("Officials loading error:", error);
-        teamGrid.textContent = "Unable to load company officials.";
-        return;
-    }
-
-    teamGrid.innerHTML = "";
-
-    if (!data || data.length === 0) {
-        teamGrid.textContent =
-            "Company officials will be announced soon.";
-        return;
-    }
-
-    window.companyOfficials = data;
-
-    data.forEach(function (official) {
-        const card = createElement("div", "team-card");
-
-        const image = createElement("img", "team-image");
-        image.src = official.photo_url || "images/hero.jpg";
-        image.alt = official.full_name || "Company official";
+        image.src = imageUrl;
+        image.alt = property.title || "Property";
         image.loading = "lazy";
 
-        image.addEventListener("click", function () {
-            if (typeof window.openTeamImage === "function") {
-                window.openTeamImage(image.src);
+        image.addEventListener("click", () => {
+
+            if (typeof window.openPropertyLightbox === "function") {
+                window.openPropertyLightbox(imageUrl);
             }
+
         });
 
-        const content = createElement("div", "team-content");
+        imageContainer.appendChild(image);
 
-        const name = createElement(
-            "h3",
-            "",
-            official.full_name || ""
-        );
+    } else {
 
-        const position = createElement(
-            "p",
-            "team-position",
-            official.position || ""
-        );
+        const noImage = document.createElement("div");
 
-        const biographyButton = createElement(
-            "button",
-            "biography-button",
-            "View Biography"
-        );
+        noImage.className = "property-no-image";
+        noImage.textContent = "No property image available";
 
-        biographyButton.type = "button";
-
-        biographyButton.addEventListener("click", function () {
-            window.openBiography(official.id);
-        });
-
-        content.appendChild(name);
-        content.appendChild(position);
-        content.appendChild(biographyButton);
-
-        card.appendChild(image);
-        card.appendChild(content);
-
-        teamGrid.appendChild(card);
-    });
-}
-
-
-// ==========================================
-// DYNAMIC OFFICIAL BIOGRAPHY
-// ==========================================
-
-window.openBiography = function (officialId) {
-    const official = (window.companyOfficials || [])
-        .find(item => item.id === officialId);
-
-    if (!official) return;
-
-    document.getElementById("biographyName").textContent =
-        official.full_name || "";
-
-    document.getElementById("biographyPosition").textContent =
-        official.position || "";
-
-    document.getElementById("biographyText").textContent =
-        official.biography || "Biography not available.";
-
-    document.getElementById("biographyImage").src =
-        official.photo_url || "images/hero.jpg";
-
-    document.getElementById("biographyPopup").classList.add("show");
-};
-
-
-// ==========================================
-// ADVERTISEMENT PHOTO GALLERY
-// ==========================================
-
-let advertisementImages = [];
-let advertisementImageIndex = 0;
-
-function showAdvertisementPhoto() {
-    const image = document.getElementById(
-        "advertisementViewerImage"
-    );
-
-    if (!image || advertisementImages.length === 0) return;
-
-    image.src = advertisementImages[advertisementImageIndex];
-
-    const counter = document.getElementById(
-        "advertisementPhotoCounter"
-    );
-
-    if (counter) {
-        counter.textContent =
-            `${advertisementImageIndex + 1} / ${advertisementImages.length}`;
-    }
-}
-
-
-function addAdvertisementGalleryControls() {
-    const viewer = document.getElementById(
-        "advertisementImageViewer"
-    );
-
-    if (!viewer || document.getElementById("advertisementGalleryControls")) {
-        return;
+        imageContainer.appendChild(noImage);
     }
 
-    const controls = createElement(
-        "div",
-        "advertisement-gallery-controls"
+    // PROPERTY STATUS
+
+    const status = document.createElement("span");
+
+    status.className = "property-status";
+    status.textContent = property.status || "Available";
+
+    imageContainer.appendChild(status);
+
+    // PROPERTY DETAILS
+
+    const details = document.createElement("div");
+
+    details.className = "property-card-content";
+
+    const title = document.createElement("h3");
+
+    title.textContent =
+        property.title || "Untitled Property";
+
+    const type = document.createElement("p");
+
+    type.textContent =
+        "Type: " + (property.property_type || "Not specified");
+
+    const location = document.createElement("p");
+
+    location.textContent =
+        "Location: " + (property.location || "Not specified");
+
+    const price = document.createElement("h4");
+
+    price.textContent = formatPrice(property.price);
+
+    const description = document.createElement("p");
+
+    description.textContent = property.description || "";
+
+    // PROPERTY VIDEOS
+
+    const videoSection = createPropertyVideos(
+        property.youtube_urls
     );
 
-    controls.id = "advertisementGalleryControls";
+    // BUTTONS
 
-    const previousButton = createElement(
-        "button",
-        "advertisement-gallery-button",
-        "❮"
-    );
+    const buttonContainer = document.createElement("div");
 
-    previousButton.type = "button";
-    previousButton.setAttribute("aria-label", "Previous photograph");
+    buttonContainer.className = "property-card-buttons";
 
-    previousButton.addEventListener("click", function (event) {
-        event.stopPropagation();
+    const enquireButton = document.createElement("a");
 
-        if (advertisementImages.length < 2) return;
+    enquireButton.className = "btn";
 
-        advertisementImageIndex =
-            (advertisementImageIndex - 1 + advertisementImages.length)
-            % advertisementImages.length;
-
-        showAdvertisementPhoto();
-    });
-
-    const counter = createElement(
-        "span",
-        "advertisement-photo-counter"
-    );
-
-    counter.id = "advertisementPhotoCounter";
-
-    const nextButton = createElement(
-        "button",
-        "advertisement-gallery-button",
-        "❯"
-    );
-
-    nextButton.type = "button";
-    nextButton.setAttribute("aria-label", "Next photograph");
-
-    nextButton.addEventListener("click", function (event) {
-        event.stopPropagation();
-
-        if (advertisementImages.length < 2) return;
-
-        advertisementImageIndex =
-            (advertisementImageIndex + 1) % advertisementImages.length;
-
-        showAdvertisementPhoto();
-    });
-
-    controls.appendChild(previousButton);
-    controls.appendChild(counter);
-    controls.appendChild(nextButton);
-
-    viewer.appendChild(controls);
-}
-
-
-window.openAdvertisementImage = function (imageSource) {
-    advertisementImages = [imageSource];
-    advertisementImageIndex = 0;
-
-    addAdvertisementGalleryControls();
-    showAdvertisementPhoto();
-
-    document.getElementById(
-        "advertisementImageViewer"
-    ).classList.add("show");
-};
-
-
-// ==========================================
-// ADVERTISEMENTS
-// ==========================================
-
-async function loadAdvertisements() {
-    const advertisementGrid = document.getElementById(
-        "advertisementGrid"
-    );
-
-    if (!advertisementGrid) return;
-
-    const { data, error } = await supabase
-        .from("website_advertisements")
-        .select("*")
-        .eq("is_published", true)
-        .order("display_order", { ascending: true });
-
-    if (error) {
-        console.error("Advertisement loading error:", error);
-
-        advertisementGrid.textContent =
-            "Unable to load advertisements.";
-
-        return;
-    }
-
-    advertisementGrid.innerHTML = "";
-
-    if (!data || data.length === 0) {
-        advertisementGrid.textContent =
-            "New advertisements and opportunities will appear here.";
-        return;
-    }
-
-    data.forEach(function (advertisement) {
-        const card = createElement(
-            "div",
-            "advertisement-card"
+    enquireButton.href =
+        "https://wa.me/2347033338724?text=" +
+        encodeURIComponent(
+            "Assalamu Alaikum. I am interested in " +
+            (property.title || "your property") +
+            " listed on your website. Please provide more information."
         );
 
-        const imageContainer = createElement(
-            "div",
-            "advertisement-image"
-        );
+    enquireButton.textContent = "Enquire Now";
+    enquireButton.target = "_blank";
+    enquireButton.rel = "noopener";
 
-        const images = Array.isArray(advertisement.images)
-            ? advertisement.images.filter(Boolean)
-            : [];
+    const detailsButton = document.createElement("button");
 
-        if (images.length > 0) {
-            const image = createElement("img");
+    detailsButton.className = "btn";
+    detailsButton.type = "button";
+    detailsButton.textContent = "View Details";
 
-            image.src = images[0];
-            image.alt = advertisement.title || "Advertisement";
-            image.loading = "lazy";
+    detailsButton.addEventListener("click", () => {
 
-            image.addEventListener("click", function () {
-                advertisementImages = images;
-                advertisementImageIndex = 0;
+        if (typeof window.openPropertyDetails === "function") {
 
-                addAdvertisementGalleryControls();
-                showAdvertisementPhoto();
+            window.openPropertyDetails(
+                property.title || "Property",
+                property.status || "Available",
+                property.location || "Not specified",
+                formatPrice(property.price),
+                property.description ||
+                    "Contact us for more information.",
+                images
+            );
 
-                document.getElementById(
-                    "advertisementImageViewer"
-                ).classList.add("show");
-            });
-
-            imageContainer.appendChild(image);
         }
 
-        const content = createElement(
-            "div",
-            "advertisement-content"
+    });
+
+    buttonContainer.appendChild(enquireButton);
+    buttonContainer.appendChild(detailsButton);
+
+    // ASSEMBLE PROPERTY CARD
+
+    details.appendChild(title);
+    details.appendChild(type);
+    details.appendChild(location);
+    details.appendChild(price);
+    details.appendChild(description);
+
+    if (videoSection) {
+        details.appendChild(videoSection);
+    }
+
+    details.appendChild(buttonContainer);
+
+    card.appendChild(imageContainer);
+    card.appendChild(details);
+
+    return card;
+}
+
+// ==========================================
+// LOAD PUBLIC PROPERTIES
+// ==========================================
+
+async function loadPublicProperties() {
+
+    if (!propertyGrid) {
+        console.error("Property grid element not found.");
+        return;
+    }
+
+    propertyGrid.innerHTML = "";
+
+    const loading = document.createElement("p");
+
+    loading.textContent = "Loading available properties...";
+
+    propertyGrid.appendChild(loading);
+
+    const { data, error } = await supabase
+        .from("properties")
+        .select("*")
+        .order("created_at", { ascending: false });
+
+    propertyGrid.innerHTML = "";
+
+    if (error) {
+
+        console.error("Property loading error:", error);
+
+        const message = document.createElement("p");
+
+        message.textContent =
+            "Unable to load properties at the moment. Please try again later.";
+
+        propertyGrid.appendChild(message);
+
+        return;
+    }
+
+    if (!data || data.length === 0) {
+
+        const message = document.createElement("p");
+
+        message.textContent =
+            "There are currently no properties available.";
+
+        propertyGrid.appendChild(message);
+
+        return;
+    }
+
+    data.forEach(property => {
+
+        propertyGrid.appendChild(
+            createPropertyCard(property)
         );
 
-        const category = createElement(
-            "span",
-            "advertisement-tag",
-            advertisement.category || "ADVERTISEMENT"
-        );
-
-        const title = createElement(
-            "h3",
-            "",
-            advertisement.title || ""
-        );
-
-        const description = createElement(
-            "p",
-            "",
-            advertisement.description || ""
-        );
-
-        const link = createElement(
-            "a",
-            "advertisement-button",
-            "Learn More"
-        );
-
-        link.href = advertisement.link_url || "contact.html";
-
-        content.appendChild(category);
-        content.appendChild(title);
-        content.appendChild(description);
-        content.appendChild(link);
-
-        card.appendChild(imageContainer);
-        card.appendChild(content);
-
-        advertisementGrid.appendChild(card);
     });
 }
 
+// START PROPERTY LOADING
 
-// ==========================================
-// LOAD HOMEPAGE CONTENT
-// ==========================================
-
-async function loadWebsiteContent() {
-    await Promise.all([
-        loadHeroImage(),
-        loadCompanyOfficials(),
-        loadAdvertisements()
-    ]);
-}
-
-loadWebsiteContent();
+loadPublicProperties();
