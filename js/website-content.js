@@ -12,7 +12,13 @@ const supabase = createClient(
     SUPABASE_URL,
     SUPABASE_ANON_KEY
 );
+// TEMPORARY SCRIPT EXECUTION TEST
 
+document.getElementById("teamGrid").textContent =
+    "TEST: Website content JavaScript is running.";
+
+document.getElementById("advertisementGrid").textContent =
+    "TEST: Website content JavaScript is running.";
 const propertyGrid = document.getElementById("propertyGrid");
 
 // ==========================================
