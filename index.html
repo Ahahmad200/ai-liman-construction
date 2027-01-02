@@ -557,7 +557,11 @@
     <!-- JAVASCRIPT -->
     <script src="js/script.js"></script>
 
-    <script type="module" src="js/website-content.js?v=2"></script>
+    <script
+    type="module"
+    src="js/website-content.js?v=3"
+    onerror="document.getElementById('teamGrid').textContent='ERROR: Website content JavaScript failed to load.'; document.getElementById('advertisementGrid').textContent='ERROR: Website content JavaScript failed to load.';">
+</script>
 
 </body>
 
